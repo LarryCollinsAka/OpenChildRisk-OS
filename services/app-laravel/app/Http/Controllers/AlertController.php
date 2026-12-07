@@ -16,6 +16,14 @@ class AlertController extends Controller
 
     public function generate(Request $request): JsonResponse
     {
+        $user = $request->user();
+        $organizationId = $user->organization_id;
+
+        abort_unless(
+            $organizationId && $user->hasPermissionInOrg('create_alerts', $organizationId),
+            403,
+        );
+
         $data = $request->validate([
             'district_id'         => 'required|uuid|exists:districts,id',
             'rainfall_mm'         => 'required|numeric|min:0',

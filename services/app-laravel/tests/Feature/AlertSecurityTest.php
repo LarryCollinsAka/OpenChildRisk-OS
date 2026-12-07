@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use Mockery;
+use Spatie\Permission\PermissionRegistrar;
 use Tests\TestCase;
 
 class AlertSecurityTest extends TestCase
@@ -25,7 +26,40 @@ class AlertSecurityTest extends TestCase
         $response->assertUnauthorized();
     }
 
-    public function test_authenticated_user_can_generate_an_alert(): void
+    public function test_alert_generation_requires_a_stored_organization(): void
+    {
+        Sanctum::actingAs(new User);
+        $this->mock(RiskEngineService::class)->shouldNotReceive('evaluate');
+
+        $this->postJson('/api/alerts/generate', [])->assertForbidden();
+    }
+
+    public function test_alert_generation_rejects_permission_from_another_organization(): void
+    {
+        $this->createAlertTables();
+
+        $user = new User;
+        $user->id = (string) Str::uuid();
+        $user->organization_id = (string) Str::uuid();
+        $otherOrganizationId = (string) Str::uuid();
+        $this->grantCreateAlerts($user, $otherOrganizationId);
+
+        $registrar = app(PermissionRegistrar::class);
+        $registrar->setPermissionsTeamId($otherOrganizationId);
+        $user->load('roles');
+        Sanctum::actingAs($user);
+
+        $this->mock(RiskEngineService::class)->shouldNotReceive('evaluate');
+
+        $this->postJson('/api/alerts/generate', ['organization_id' => $otherOrganizationId])
+            ->assertForbidden();
+
+        $this->assertSame($otherOrganizationId, $registrar->getPermissionsTeamId());
+        $this->assertDatabaseCount('risk_scores', 0);
+        $this->assertDatabaseCount('alerts', 0);
+    }
+
+    public function test_user_with_permission_in_their_organization_can_generate_an_alert(): void
     {
         $this->createAlertTables();
 
@@ -41,6 +75,8 @@ class AlertSecurityTest extends TestCase
 
         $user = new User;
         $user->id = (string) Str::uuid();
+        $user->organization_id = (string) Str::uuid();
+        $this->grantCreateAlerts($user, $user->organization_id);
         Sanctum::actingAs($user);
 
         $payload = [
@@ -89,6 +125,34 @@ class AlertSecurityTest extends TestCase
         ]);
     }
 
+    private function grantCreateAlerts(User $user, string $organizationId): void
+    {
+        $permissionId = (string) Str::uuid();
+        $roleId = (string) Str::uuid();
+
+        DB::table('permissions')->insert([
+            'id' => $permissionId,
+            'name' => 'create_alerts',
+            'guard_name' => 'web',
+        ]);
+        DB::table('roles')->insert([
+            'id' => $roleId,
+            'name' => 'Field Officer',
+            'guard_name' => 'web',
+            'organization_id' => $organizationId,
+        ]);
+        DB::table('role_has_permissions')->insert([
+            'role_id' => $roleId,
+            'permission_id' => $permissionId,
+        ]);
+        DB::table('model_has_roles')->insert([
+            'role_id' => $roleId,
+            'model_type' => $user->getMorphClass(),
+            'model_id' => $user->id,
+            'organization_id' => $organizationId,
+        ]);
+    }
+
     private function createAlertTables(): void
     {
         config([
@@ -117,6 +181,7 @@ class AlertSecurityTest extends TestCase
             '2026_05_06_093604_create_hazard_types_table.php',
             '2026_05_06_093608_create_risk_scores_table.php',
             '2026_05_06_093610_create_alerts_table.php',
+            '2026_05_06_094000_create_permission_tables.php',
         ];
         foreach ($migrations as $migration) {
             (require database_path("migrations/{$migration}"))->up();

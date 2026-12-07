@@ -28,6 +28,8 @@ class RiskScore extends Model
 {
     use HasFactory, HasUuids;
 
+    public const DEMO_SOURCE = 'demo';
+
     protected $keyType = 'string';
     public $incrementing = false;
 

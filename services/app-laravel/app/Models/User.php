@@ -120,6 +120,12 @@ class User extends Authenticatable implements MustVerifyEmail
         }
     }
 
+    public function canCreateAlerts(): bool
+    {
+        return $this->organization_id
+            && $this->hasPermissionInOrg('create_alerts', $this->organization_id);
+    }
+
     /**
      * Check if user has role in specific organization.
      * 

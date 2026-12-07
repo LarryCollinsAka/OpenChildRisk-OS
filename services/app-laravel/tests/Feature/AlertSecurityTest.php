@@ -3,13 +3,17 @@
 namespace Tests\Feature;
 
 use App\Models\Alert;
+use App\Models\RiskScore;
 use App\Models\User;
 use App\Services\RiskEngineService;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Encryption\Encrypter;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Sanctum\Sanctum;
 use Mockery;
 use PHPUnit\Framework\Attributes\Group;
@@ -178,6 +182,100 @@ class AlertSecurityTest extends TestCase
         $this->assertDatabaseCount('alerts', 1);
     }
 
+    public function test_operator_can_generate_and_reopen_an_organization_scoped_demo_alert(): void
+    {
+        config([
+            'app.key' => 'base64:'.base64_encode(Encrypter::generateKey(config('app.cipher'))),
+            'inertia.pages.paths' => [resource_path('js/Pages')],
+        ]);
+        $this->withoutVite();
+        $this->get('/alert-demo')->assertNotFound();
+
+        config(['alert-demo.enabled' => true]);
+        $this->createAlertTables();
+        $districtId = (string) Str::uuid();
+        DB::table('districts')->insert(['id' => $districtId, 'name' => 'Test District', 'active' => true]);
+        DB::table('hazard_types')->insert([
+            'id' => (string) Str::uuid(),
+            'name' => 'Cholera',
+            'code' => 'cholera',
+            'category' => 'disease',
+        ]);
+
+        $operator = $this->createDemoOperator('operator@example.test');
+        $otherOperator = $this->createDemoOperator('other@example.test');
+
+        $this->mock(RiskEngineService::class)
+            ->shouldReceive('evaluate')
+            ->once()
+            ->with(['district_id' => $districtId] + config('alert-demo.scenario'))
+            ->andReturn([
+                'score' => 8.4,
+                'risk_level' => 'HIGH',
+                'reason' => 'Heavy rainfall and low sanitation coverage.',
+                'children_at_risk' => 420,
+                'time_window_days' => 5,
+                'message' => 'High cholera risk.',
+                'action' => 'Pre-position ORS.',
+            ]);
+
+        $this->postJson('/alert-demo/generate', ['district_id' => $districtId])->assertUnauthorized();
+        $this->post('/alert-demo/login', ['email' => $operator->email, 'password' => 'test-password'])
+            ->assertRedirect('/alert-demo');
+        $this->assertAuthenticatedAs($operator, 'web');
+
+        $this->get('/alert-demo')->assertInertia(fn (Assert $page) => $page
+            ->component('AlertDemo')
+            ->where('districts.0.id', $districtId)
+            ->has('savedAlerts', 0)
+        );
+
+        $response = $this->post('/alert-demo/generate', [
+            'district_id' => $districtId,
+            'rainfall_mm' => 10,
+            'organization_id' => $otherOperator->organization_id,
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $alert = Alert::query()->sole();
+        $this->assertSame($operator->organization_id, $alert->organization_id);
+        $this->assertSame(RiskScore::DEMO_SOURCE, $alert->riskScore->calculation_source);
+
+        $url = '/alert-demo/'.$alert->id;
+        $response->assertRedirect($url);
+        $this->get($url)->assertInertia(fn (Assert $page) => $page
+            ->component('AlertDemo')
+            ->where('alert.score', 8.4)
+            ->where('alert.reason', 'Heavy rainfall and low sanitation coverage.')
+            ->where('savedAlerts.0.id', $alert->id)
+        );
+
+        $this->actingAs($otherOperator, 'web')->get($url)->assertNotFound();
+        $this->get('/alert-demo')->assertInertia(fn (Assert $page) => $page
+            ->component('AlertDemo')
+            ->has('savedAlerts', 0)
+        );
+    }
+
+    private function createDemoOperator(string $email): User
+    {
+        $organizationId = (string) Str::uuid();
+        DB::table('organizations')->insert(['id' => $organizationId]);
+        $id = (string) Str::uuid();
+        DB::table('users')->insert([
+            'id' => $id,
+            'name' => 'Demo Operator',
+            'email' => $email,
+            'password' => Hash::make('test-password'),
+            'organization_id' => $organizationId,
+            'active' => true,
+        ]);
+
+        $operator = User::findOrFail($id);
+        $this->grantCreateAlerts($operator, $organizationId);
+
+        return $operator;
+    }
+
     private function createAuthorizedScenario(): array
     {
         $districtId = (string) Str::uuid();
@@ -201,14 +299,8 @@ class AlertSecurityTest extends TestCase
 
     private function grantCreateAlerts(User $user, string $organizationId): void
     {
-        $permissionId = (string) Str::uuid();
         $roleId = (string) Str::uuid();
-
-        DB::table('permissions')->insert([
-            'id' => $permissionId,
-            'name' => 'create_alerts',
-            'guard_name' => 'web',
-        ]);
+        $permissionId = DB::table('permissions')->where('name', 'create_alerts')->value('id');
         DB::table('roles')->insert([
             'id' => $roleId,
             'name' => 'Field Officer',
@@ -243,9 +335,16 @@ class AlertSecurityTest extends TestCase
         Schema::create('districts', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->string('name');
+            $table->boolean('active')->default(true);
         });
         Schema::create('users', function (Blueprint $table) {
             $table->uuid('id')->primary();
+            $table->uuid('organization_id');
+            $table->string('name');
+            $table->string('email')->unique();
+            $table->string('password');
+            $table->boolean('active')->default(true);
+            $table->softDeletes();
         });
         Schema::create('organizations', function (Blueprint $table) {
             $table->uuid('id')->primary();
@@ -260,5 +359,11 @@ class AlertSecurityTest extends TestCase
         foreach ($migrations as $migration) {
             (require database_path("migrations/{$migration}"))->up();
         }
+
+        DB::table('permissions')->insert([
+            'id' => (string) Str::uuid(),
+            'name' => 'create_alerts',
+            'guard_name' => 'web',
+        ]);
     }
 }

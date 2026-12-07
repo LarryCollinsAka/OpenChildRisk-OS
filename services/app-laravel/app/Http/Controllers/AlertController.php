@@ -9,8 +9,11 @@ use App\Services\RiskEngineService;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class AlertController extends Controller
 {
@@ -18,16 +21,47 @@ class AlertController extends Controller
 
     public function generate(Request $request): JsonResponse
     {
-        $user = $request->user();
-        $organizationId = $user->organization_id;
+        abort_unless($request->user()->canCreateAlerts(), 403);
 
-        abort_unless(
-            $organizationId && $user->hasPermissionInOrg('create_alerts', $organizationId),
-            403,
-        );
+        [$district, $alert, $result] = $this->createAlert($request, 'api');
+
+        return response()->json([
+            'alert_id'          => $alert->id,
+            'district'          => $district->name,
+            'risk_level'        => $result['risk_level'],
+            'score'             => $result['score'],
+            'children_affected' => $result['children_at_risk'],
+            'message'           => $result['message'],
+            'priority_score'    => $result['score'],
+            'access_level'      => 'unknown',
+            'capacity_status'   => 'unknown',
+        ], 201);
+    }
+
+    public function generateDemo(Request $request): RedirectResponse
+    {
+        $user = $request->user('web');
+
+        abort_unless($user, 401);
+        abort_unless($user->active && $user->canCreateAlerts(), 403);
+
+        $request->merge(config('alert-demo.scenario'));
+
+        [, $alert] = $this->createAlert($request, RiskScore::DEMO_SOURCE, $user->organization_id);
+
+        return to_route('alert-demo.show', ['alertId' => $alert->id]);
+    }
+
+    private function createAlert(Request $request, string $source, ?string $organizationId = null): array
+    {
+        $districtExists = Rule::exists('districts', 'id');
+
+        if ($source === RiskScore::DEMO_SOURCE) {
+            $districtExists->where('active', true);
+        }
 
         $data = $request->validate([
-            'district_id'         => 'required|uuid|exists:districts,id',
+            'district_id'         => ['required', 'uuid', $districtExists],
             'rainfall_mm'         => 'required|numeric|min:0',
             'temperature'         => 'required|numeric',
             'sanitation_coverage' => 'required|numeric|between:0,1',
@@ -46,6 +80,10 @@ class AlertController extends Controller
         } catch (ConnectionException|RequestException $exception) {
             report($exception);
 
+            if ($source === RiskScore::DEMO_SOURCE) {
+                throw ValidationException::withMessages(['district_id' => 'The risk engine is unavailable. Try again shortly.']);
+            }
+
             abort(503, 'The risk engine is unavailable.');
         }
 
@@ -61,8 +99,8 @@ class AlertController extends Controller
             default  => 1,
         };
 
-        [$riskScore, $alert] = DB::transaction(function () use (
-            $data, $district, $result, $hazardTypeId, $severity, $priority
+        $alert = DB::transaction(function () use (
+            $data, $district, $result, $hazardTypeId, $severity, $priority, $source, $organizationId
         ) {
             $riskScore = RiskScore::create([
                 'district_id'        => $district->id,
@@ -74,15 +112,16 @@ class AlertController extends Controller
                 'time_window_days'   => $result['time_window_days'],
                 'input_data'         => $data,
                 'risk_engine'        => 'cholera_v1',
-                'calculation_source' => 'api',
+                'calculation_source' => $source,
                 'calculated_at'      => now(),
                 'metadata'           => $result,
             ]);
 
-            $alert = Alert::create([
+            return Alert::create([
                 'district_id'        => $district->id,
                 'hazard_type_id'     => $hazardTypeId,
                 'risk_score_id'      => $riskScore->id,
+                'organization_id'   => $organizationId,
                 'title'              => "{$result['risk_level']} cholera risk in {$district->name}",
                 'message'            => $result['message'],
                 'recommended_action' => $result['action'],
@@ -91,20 +130,8 @@ class AlertController extends Controller
                 'status'             => 'pending',
                 'metadata'           => $result,
             ]);
-
-            return [$riskScore, $alert];
         });
 
-        return response()->json([
-            'alert_id'          => $alert->id,
-            'district'          => $district->name,
-            'risk_level'        => $result['risk_level'],
-            'score'             => $result['score'],
-            'children_affected' => $result['children_at_risk'],
-            'message'           => $result['message'],
-            'priority_score'    => $result['score'],
-            'access_level'      => 'unknown',
-            'capacity_status'   => 'unknown',
-        ], 201);
+        return [$district, $alert, $result];
     }
 }

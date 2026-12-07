@@ -7,6 +7,18 @@
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
 </p>
 
+## Run the dashboard alert demo
+
+Use a disposable demo database with the Laravel migrations applied and the Cameroon district and cholera hazard fixtures loaded. Sign in with an active operator account that has `create_alerts` in its stored organization. [Database setup and seed verification](../../docs/VERIFY-LARAVEL-MIGRATIONS.md).
+
+1. Start the Python risk engine and set `RISK_ENGINE_URL` in the Laravel environment to its base URL, for example `http://127.0.0.1:18749`.
+2. Set `ALERT_DEMO_ENABLED=true` in the Laravel environment. If configuration is cached, run `php artisan config:clear`.
+3. Build the frontend with `npm ci` and `npm run build`. Run Laravel with its application key and a working session store.
+4. Open the dashboard and choose **Open alert demo**. Sign in, select a district, and choose **Generate demo alert**.
+5. The fixed scenario should show **8.4 / 10** and **420** children under five estimated at risk. Refresh the alert page or reopen the alert from **Saved demo alerts** to confirm it was saved.
+
+Demo alerts belong to the operator's organization and are excluded from the dashboard's operational map scores and pending-alert count.
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:

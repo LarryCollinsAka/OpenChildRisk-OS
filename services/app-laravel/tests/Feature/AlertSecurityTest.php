@@ -2,14 +2,17 @@
 
 namespace Tests\Feature;
 
+use App\Models\Alert;
 use App\Models\User;
 use App\Services\RiskEngineService;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use Mockery;
+use PHPUnit\Framework\Attributes\Group;
 use Spatie\Permission\PermissionRegistrar;
 use Tests\TestCase;
 
@@ -63,21 +66,7 @@ class AlertSecurityTest extends TestCase
     {
         $this->createAlertTables();
 
-        $districtId = (string) Str::uuid();
-        $hazardTypeId = (string) Str::uuid();
-        DB::table('districts')->insert(['id' => $districtId, 'name' => 'Test District']);
-        DB::table('hazard_types')->insert([
-            'id' => $hazardTypeId,
-            'name' => 'Cholera',
-            'code' => 'cholera',
-            'category' => 'disease',
-        ]);
-
-        $user = new User;
-        $user->id = (string) Str::uuid();
-        $user->organization_id = (string) Str::uuid();
-        $this->grantCreateAlerts($user, $user->organization_id);
-        Sanctum::actingAs($user);
+        [$districtId, $hazardTypeId] = $this->createAuthorizedScenario();
 
         $payload = [
             'district_id' => $districtId,
@@ -123,6 +112,91 @@ class AlertSecurityTest extends TestCase
             'severity' => 'HIGH',
             'status' => 'pending',
         ]);
+    }
+
+    public function test_unavailable_engine_leaves_no_partial_alert(): void
+    {
+        $this->createAlertTables();
+        [$districtId] = $this->createAuthorizedScenario();
+        Http::preventStrayRequests();
+        Http::fake(['*/api/v1/risk/evaluate' => Http::failedConnection()]);
+
+        $this->postJson('/api/alerts/generate', [
+            'district_id' => $districtId,
+            'rainfall_mm' => 200,
+            'temperature' => 40,
+            'sanitation_coverage' => 0.3,
+            'under5_population' => 1000,
+        ])->assertServiceUnavailable();
+
+        Http::assertSentCount(1);
+        $this->assertDatabaseCount('risk_scores', 0);
+        $this->assertDatabaseCount('alerts', 0);
+    }
+
+    #[Group('alert-workflow')]
+    public function test_alert_workflow_with_the_running_python_engine(): void
+    {
+        $engineUrl = getenv('ALERT_WORKFLOW_ENGINE_URL');
+
+        if (! $engineUrl) {
+            $this->markTestSkipped('Set ALERT_WORKFLOW_ENGINE_URL to run against a local risk engine.');
+        }
+
+        config(['services.risk_engine.url' => $engineUrl]);
+        $this->createAlertTables();
+        [$districtId, $hazardTypeId] = $this->createAuthorizedScenario();
+
+        $payload = [
+            'district_id' => $districtId,
+            'rainfall_mm' => 200,
+            'temperature' => 40,
+            'sanitation_coverage' => 0.3,
+            'under5_population' => 1000,
+        ];
+
+        $this->postJson('/api/alerts/generate', array_replace($payload, ['rainfall_mm' => -1]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('rainfall_mm');
+        $this->assertDatabaseCount('risk_scores', 0);
+        $this->assertDatabaseCount('alerts', 0);
+
+        $response = $this->postJson('/api/alerts/generate', $payload)
+            ->assertCreated()
+            ->assertJsonPath('risk_level', 'HIGH')
+            ->assertJsonPath('score', 8.4)
+            ->assertJsonPath('children_affected', 420);
+
+        $alert = Alert::findOrFail($response->json('alert_id'));
+        $this->assertSame($districtId, $alert->district_id);
+        $this->assertSame($hazardTypeId, $alert->hazard_type_id);
+        $this->assertSame('pending', $alert->status);
+        $this->assertStringContainsString('Pre-position ORS', $alert->recommended_action);
+        $this->assertSame($districtId, $alert->riskScore->district_id);
+        $this->assertSame(8.4, (float) $alert->riskScore->score);
+        $this->assertDatabaseCount('risk_scores', 1);
+        $this->assertDatabaseCount('alerts', 1);
+    }
+
+    private function createAuthorizedScenario(): array
+    {
+        $districtId = (string) Str::uuid();
+        $hazardTypeId = (string) Str::uuid();
+        DB::table('districts')->insert(['id' => $districtId, 'name' => 'Test District']);
+        DB::table('hazard_types')->insert([
+            'id' => $hazardTypeId,
+            'name' => 'Cholera',
+            'code' => 'cholera',
+            'category' => 'disease',
+        ]);
+
+        $user = new User;
+        $user->id = (string) Str::uuid();
+        $user->organization_id = (string) Str::uuid();
+        $this->grantCreateAlerts($user, $user->organization_id);
+        Sanctum::actingAs($user);
+
+        return [$districtId, $hazardTypeId];
     }
 
     private function grantCreateAlerts(User $user, string $organizationId): void

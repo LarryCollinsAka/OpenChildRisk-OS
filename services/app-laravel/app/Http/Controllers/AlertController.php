@@ -6,6 +6,8 @@ use App\Models\Alert;
 use App\Models\District;
 use App\Models\RiskScore;
 use App\Services\RiskEngineService;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -39,8 +41,13 @@ class AlertController extends Controller
             ->where('name', 'like', '%Cholera%')
             ->value('id');
 
-        // Call Python risk engine
-        $result = $this->riskEngine->evaluate($data);
+        try {
+            $result = $this->riskEngine->evaluate($data);
+        } catch (ConnectionException|RequestException $exception) {
+            report($exception);
+
+            abort(503, 'The risk engine is unavailable.');
+        }
 
         // Map risk_level → severity (varchar) and priority (int 1-5)
         $severity = match ($result['risk_level']) {

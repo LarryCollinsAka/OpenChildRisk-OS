@@ -11,6 +11,7 @@ use App\Http\Controllers\Admin\ConflictProviderController;
 use App\Http\Controllers\AlertController;
 use App\Http\Controllers\AlertDemoController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\MapDemoController;
 use App\Http\Middleware\EnsureAlertDemoEnabled;
 use Illuminate\Support\Facades\Route;
 
@@ -20,6 +21,8 @@ use Illuminate\Support\Facades\Route;
 // Main operational intelligence dashboard
 // Displays real-time risk data, geospatial mapping, and alerts
 Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
+
+Route::get('/map-demo', MapDemoController::class)->middleware(EnsureAlertDemoEnabled::class)->name('map-demo');
 
 Route::prefix('alert-demo')->name('alert-demo.')->middleware(EnsureAlertDemoEnabled::class)->group(function () {
     Route::get('/{alertId?}', [AlertDemoController::class, 'show'])->whereUuid('alertId')->name('show');

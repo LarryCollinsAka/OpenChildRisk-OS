@@ -32,6 +32,7 @@ services:
       APP_NAME: "OpenChildRisk OS"
       APP_ENV: local
       APP_DEBUG: "true"
+      ALERT_DEMO_ENABLED: ${ALERT_DEMO_ENABLED:-false}
       APP_URL: http://localhost:8000
       APP_KEY: ${APP_KEY}
       DB_CONNECTION: pgsql
@@ -82,7 +83,7 @@ services:
     networks:
       - ocr-network
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME}"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ${DB_USERNAME} -d ${DB_DATABASE}"]
       interval: 10s
       timeout: 5s
       retries: 5

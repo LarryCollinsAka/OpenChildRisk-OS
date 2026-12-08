@@ -337,6 +337,7 @@ OpenChildRisk OS is built directly on UNICEF's own frameworks:
 | [UNICEF Alignment](docs/UNICEF-ALIGNMENT.md) | Framework mapping |
 | [Pilot: Cameroon](docs/PILOT-CAMEROON.md) | Far North deployment guide |
 | [Migration and seed verification](docs/VERIFY-LARAVEL-MIGRATIONS.md) | Rebuild and check the PostgreSQL/PostGIS schema and demo data |
+| [Northern Nigeria map demo](docs/NORTHERN-NIGERIA-MAP-DEMO.md) | Explore sourced LGA map points and switch back to the Cameroon alert walkthrough |
 | [PostgreSQL backup and restore](docs/VERIFY-DEMO-BACKUP.md) | Restore a demo database and reopen a persisted alert |
 | [Production HTTPS setup](docs/VERIFY-LOCAL-TLS.md) | Configure Nginx TLS and verify the proxy locally |
 | [Production Compose verification](docs/VERIFY-PRODUCTION-COMPOSE.md) | Run the isolated HTTPS alert workflow |

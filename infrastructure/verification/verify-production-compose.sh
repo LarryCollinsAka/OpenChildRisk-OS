@@ -2,6 +2,12 @@
 set -euo pipefail
 umask 077
 
+mode=${1:-}
+if (($# > 1)) || [[ -n $mode && $mode != --config-only && $mode != --release-rollback ]]; then
+    printf 'Usage: %s [--config-only | --release-rollback]\n' "$0" >&2
+    exit 2
+fi
+
 root=$(git rev-parse --show-toplevel)
 checks=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 work=$(mktemp -d /tmp/ocr-production-compose.XXXXXXXX)
@@ -86,7 +92,7 @@ assert env["APP_URL"] == f"https://localhost:{https_port}"
 print("Compose isolation and production service wiring verified.")
 PY
 
-if [[ ${1:-} == --config-only ]]; then
+if [[ $mode == --config-only ]]; then
     printf 'Rendered config and rehearsal files are under %s\n' "$work"
     exit
 fi
@@ -106,24 +112,103 @@ cleanup() {
 trap cleanup EXIT
 
 "${compose[@]}" up --build --detach --wait --wait-timeout 180
-"${compose[@]}" exec -T nginx nginx -t
 app=("${compose[@]}" exec -T app php artisan)
 "${app[@]}" migrate --force --no-interaction
 printf 'Seeding demo data, including the geography catalog.\n'
 "${app[@]}" db:seed --force --quiet --no-interaction
-"${compose[@]}" exec -T app curl --fail --silent --show-error \
-    http://risk-engine:8001/api/v1/health > "$work/risk-health.json"
 
-printf 'Checking TLS, operator sign-in, and alert generation.\n'
-python3 "$checks/check-https.py" "$TLS_CERT_DIR/fullchain.pem" "$http_port" "$https_port" > "$work/alert-id"
-alert_id=$(cat "$work/alert-id")
-read -r matches < <("${compose[@]}" exec -T postgres psql -X -A -t -v ON_ERROR_STOP=1 \
-    -U "$DB_USERNAME" -d "$DB_DATABASE" -c "
-    SELECT count(*) FROM alerts AS a
-    JOIN risk_scores AS rs ON a.risk_score_id = rs.id
-    JOIN districts AS d ON d.id = a.district_id
-    WHERE a.id = '$alert_id' AND d.name = 'Mora'
-      AND rs.score = 8.4 AND rs.children_at_risk = 420;")
-[[ $matches == 1 ]]
-printf 'PostgreSQL persisted the reopened alert %s.\n' "$alert_id"
-printf 'Production Compose rehearsal passed. Artifacts are under %s\n' "$work"
+check_stack() {
+    local stage=$1
+    shift
+    local expected_alert=("$@")
+    local alert_id matches health_service
+    local artifact_prefix="$work/$stage-"
+    if [[ $mode != --release-rollback ]]; then
+        artifact_prefix="$work/"
+    fi
+
+    printf '%s: checking service health and HTTPS sign-in.\n' "$stage"
+    "${compose[@]}" ps
+    for health_service in postgres redis; do
+        [[ $(docker inspect --format '{{.State.Health.Status}}' \
+            "$("${compose[@]}" ps -q "$health_service")") == healthy ]]
+    done
+    "${compose[@]}" exec -T nginx nginx -t
+    [[ $(curl --noproxy '*' --cacert "$TLS_CERT_DIR/fullchain.pem" --fail --silent --show-error \
+        --retry 12 --retry-delay 2 --retry-all-errors --max-time 5 \
+        --output /dev/null --write-out '%{http_code}' "https://localhost:$https_port/up") == 200 ]]
+    "${compose[@]}" exec -T app curl --fail --silent --show-error \
+        http://risk-engine:8001/api/v1/health > "${artifact_prefix}risk-health.json"
+    "${compose[@]}" exec -T app curl --fail --silent --show-error \
+        --output /dev/null http://minio:9000/minio/health/ready
+    python3 - "${artifact_prefix}risk-health.json" <<'PYTHON'
+import json
+import sys
+
+with open(sys.argv[1]) as result:
+    health = json.load(result)
+assert health["status"] == "ok" and health["service"] == "risk-engine"
+PYTHON
+    python3 "$checks/check-https.py" "$TLS_CERT_DIR/fullchain.pem" "$http_port" "$https_port" \
+        "${expected_alert[@]}" > "${artifact_prefix}alert-id"
+    alert_id=$(cat "${artifact_prefix}alert-id")
+    matches=$("${compose[@]}" exec -T postgres psql -X -A -t -v ON_ERROR_STOP=1 \
+        -U "$DB_USERNAME" -d "$DB_DATABASE" -c "
+        SELECT count(*) FROM alerts AS a
+        JOIN risk_scores AS rs ON a.risk_score_id = rs.id
+        JOIN districts AS d ON d.id = a.district_id
+        WHERE a.id = '$alert_id' AND d.name = 'Mora'
+          AND rs.score = 8.4 AND rs.children_at_risk = 420;")
+    [[ $matches == 1 ]]
+    printf '%s: PostgreSQL persisted the reopened alert %s.\n' "$stage" "$alert_id"
+}
+
+check_stack known-good
+if [[ $mode != --release-rollback ]]; then
+    printf 'Production Compose rehearsal passed. Artifacts are under %s\n' "$work"
+    exit
+fi
+
+known_good_tag=$IMAGE_TAG
+candidate_tag=$project-candidate
+alert_id=$(cat "$work/known-good-alert-id")
+postgres_id=$("${compose[@]}" ps -q postgres)
+risk_id=$("${compose[@]}" ps -q risk-engine)
+postgres_volume=$(docker inspect --format \
+    '{{range .Mounts}}{{if eq .Destination "/var/lib/postgresql/data"}}{{.Name}}{{end}}{{end}}' \
+    "$postgres_id")
+[[ $postgres_volume == "${project}_postgres_data" ]]
+known_good_id=$(docker image inspect --format '{{.Id}}' "ocr-app:$known_good_tag")
+[[ $(docker inspect --format '{{.Image}}' "$("${compose[@]}" ps -q app)") == "$known_good_id" ]]
+printf 'Known-good image %s (%s); PostgreSQL volume %s.\n' "$known_good_tag" "$known_good_id" "$postgres_volume"
+
+# Give the local candidate a distinct image ID without introducing a schema change.
+cat > "$work/candidate.yml" <<'YAML'
+services:
+  app:
+    build:
+      labels:
+        org.openchildrisk.rehearsal: release-candidate
+YAML
+IMAGE_TAG=$candidate_tag "${compose[@]}" -f "$work/candidate.yml" build app
+candidate_id=$(docker image inspect --format '{{.Id}}' "ocr-app:$candidate_tag")
+[[ $candidate_id != "$known_good_id" ]]
+[[ $(docker image inspect --format '{{json .RootFS.Layers}}' "$candidate_id") == \
+    "$(docker image inspect --format '{{json .RootFS.Layers}}' "$known_good_id")" ]]
+
+switch_app() {
+    local tag=$1 expected_image=$2 stage=$3
+    export IMAGE_TAG=$tag
+    "${compose[@]}" up --detach --no-deps --no-build --pull never --force-recreate app
+    # The static Nginx upstream resolves the app address when Nginx starts.
+    "${compose[@]}" restart nginx
+    [[ $(docker inspect --format '{{.Image}}' "$("${compose[@]}" ps -q app)") == "$expected_image" ]]
+    [[ $("${compose[@]}" ps -q postgres) == "$postgres_id" ]]
+    [[ $("${compose[@]}" ps -q risk-engine) == "$risk_id" ]]
+    printf '%s: running image %s (%s).\n' "$stage" "$tag" "$expected_image"
+    check_stack "$stage" "$alert_id"
+}
+
+switch_app "$candidate_tag" "$candidate_id" candidate
+switch_app "$known_good_tag" "$known_good_id" rollback
+printf 'Production Compose release and rollback rehearsal passed. Artifacts are under %s\n' "$work"

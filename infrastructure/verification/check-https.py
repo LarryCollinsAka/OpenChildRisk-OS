@@ -39,7 +39,7 @@ class PageData(HTMLParser):
             self.parts.append(data)
 
 
-certificate, http_port, https_port = sys.argv[1:]
+certificate, http_port, https_port, *saved_alert = sys.argv[1:]
 origin = f"https://localhost:{https_port}"
 cookies = http.cookiejar.CookieJar()
 client = build_opener(
@@ -119,11 +119,15 @@ destination = submit(
 assert destination == f"{origin}/alert-demo"
 operator = page("/alert-demo", "AlertDemo")
 assert operator["operator"] == "Ibrahim Mahamat"
-mora = next(district for district in operator["districts"] if district["name"] == "Mora")
-destination = submit("/alert-demo/generate", {"district_id": mora["id"]})
-match = re.fullmatch(re.escape(origin) + r"/alert-demo/([a-f0-9-]{36})", destination)
-assert match
-alert_id = match.group(1)
+if not saved_alert:
+    mora = next(district for district in operator["districts"] if district["name"] == "Mora")
+    destination = submit("/alert-demo/generate", {"district_id": mora["id"]})
+    match = re.fullmatch(re.escape(origin) + r"/alert-demo/([a-f0-9-]{36})", destination)
+    assert match
+    alert_id = match.group(1)
+else:
+    (alert_id,) = saved_alert
+    assert re.fullmatch(r"[a-f0-9-]{36}", alert_id)
 for _ in range(2):
     alert = page(f"/alert-demo/{alert_id}", "AlertDemo")["alert"]
     assert alert["id"] == alert_id

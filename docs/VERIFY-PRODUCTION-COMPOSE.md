@@ -2,7 +2,7 @@
 
 This rehearsal builds and starts `docker-compose.prod.yml` with fresh PostgreSQL/PostGIS, Redis, MinIO, Nginx, Laravel, and Python containers. It verifies the HTTPS alert workflow against the actual production service configuration. [Production TLS setup](VERIFY-LOCAL-TLS.md).
 
-Use a local Linux Docker daemon, Docker Compose 2.24.4 or newer, Bash, Python 3, and OpenSSL. On Windows, run the commands from a WSL distribution with Docker Desktop integration enabled. Check that the Docker server is reachable in the same terminal.
+Use a local Linux Docker daemon, Docker Compose 2.24.4 or newer, Bash, Python 3, OpenSSL, and curl 7.71 or newer. On Windows, run the commands from a WSL distribution with Docker Desktop integration enabled. Check that the Docker server is reachable in the same terminal.
 
 ```bash
 docker info --format '{{.ServerVersion}}'
@@ -21,3 +21,5 @@ To validate the container names, volumes, ports, networks, and application envir
 ```bash
 bash infrastructure/verification/verify-production-compose.sh --config-only
 ```
+
+To verify that a saved alert survives a Laravel image update and rollback, run the [release and rollback rehearsal](VERIFY-RELEASE-ROLLBACK.md).

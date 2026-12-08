@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
+use Spatie\Permission\PermissionRegistrar;
 use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable implements MustVerifyEmail
@@ -105,9 +106,24 @@ class User extends Authenticatable implements MustVerifyEmail
      * 
      * Example: $user->hasPermissionInOrg('create_alerts', $orgId)
      */
-    public function hasPermissionInOrg(string $permission, $organizationId): bool
+    public function hasPermissionInOrg(string $permission, string $organizationId): bool
     {
-        return $this->hasPermissionTo($permission, $organizationId);
+        $registrar = app(PermissionRegistrar::class);
+        $previousOrganizationId = $registrar->getPermissionsTeamId();
+
+        $registrar->setPermissionsTeamId($organizationId);
+
+        try {
+            return $this->withoutRelations()->checkPermissionTo($permission, 'web');
+        } finally {
+            $registrar->setPermissionsTeamId($previousOrganizationId);
+        }
+    }
+
+    public function canCreateAlerts(): bool
+    {
+        return $this->organization_id
+            && $this->hasPermissionInOrg('create_alerts', $this->organization_id);
     }
 
     /**

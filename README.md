@@ -14,15 +14,12 @@ and aligned with the State of the World's Children policy framework.
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Docker](https://img.shields.io/badge/Docker-Ready-2496ED?logo=docker)](docker-compose.yml)
 [![UNICEF Aligned](https://img.shields.io/badge/UNICEF-Aligned-00AEEF)](docs/UNICEF-ALIGNMENT.md)
-[![Phase 2 In Progress](https://img.shields.io/badge/Status-Phase%202%20In%20Progress-yellow)]()
-[![Database Tables: 44](https://img.shields.io/badge/Database%20Tables-44-green)]()
 [![Geographic Coverage: 250 Countries](https://img.shields.io/badge/Countries-250-brightgreen)]()
-[![Live](https://img.shields.io/badge/Live-openchildrisk.tripleadev.com-brightgreen)](https://openchildrisk.tripleadev.com)
+[![Hosted demo](https://img.shields.io/badge/Hosted%20demo-openchildrisk.tripleadev.com-blue)](https://openchildrisk.tripleadev.com)
 
 **Current Version:** 0.2.0-alpha  
-**Last Updated:** May 18, 2026  
 **MVP Target:** Cameroon East and Far North Region  
-**🌐 Live:** https://openchildrisk.tripleadev.com
+**Hosted demo:** https://openchildrisk.tripleadev.com
 
 ---
 
@@ -42,16 +39,6 @@ and aligned with the State of the World's Children policy framework.
 12. [Documentation](#-documentation)
 13. [Contributing](#-contributing)
 14. [License](#-license)
-
----
-
-## Current State: PHASE 1 COMPLETE ✅
-
-- ✅ 32 database tables (geography, organizations, hazards, users)
-- ✅ 250 countries, 5,308 states, 154,223 cities
-- ✅ Multi-organization architecture (Spatie permissions)
-- ✅ Platform + organization user types
-- ✅ PostgreSQL with PostGIS + pg_trgm
 
 ---
 
@@ -206,142 +193,84 @@ It is **operational intelligence infrastructure** designed to:
 
 ## 🏗️ Architecture
 
-```
-
-┌─────────────────────────────────────────────────────────┐
-│                  PRESENTATION LAYER                      │
-│  Dashboard (React)  │  SMS/WhatsApp  │  REST API        │
-└─────────────────────┬───────────────────────────────────┘
-                      │
-┌─────────────────────▼───────────────────────────────────┐
-│              ORCHESTRATION LAYER (Laravel)               │
-│  Alert Generation  │  Auth/RBAC  │  Queue Management    │
-└──────┬─────────────────────────────────────┬────────────┘
-       │                                     │
-┌──────▼──────────┐              ┌───────────▼────────────┐
-│  RISK ENGINE    │              │   NOTIFICATION         │
-│  (Python)       │              │   SERVICE              │
-│                 │              │                        │
-│  Cholera risk   │              │  SMS (Africa's         │
-│  Heat stress    │              │  Talking)              │
-│  Flood risk     │              │  WhatsApp              │
-│  Malnutrition   │              │  Email                 │
-└──────┬──────────┘              └────────────────────────┘
-       │
-┌──────▼──────────────────────────────────────────────────┐
-│                    DATA LAYER                            │
-│  PostgreSQL/PostGIS  │  Redis  │  MinIO                 │
-│                                                         │
-│  countries → districts → risk_scores → alerts           │
-│  organizations → programs → program_deployments         │
-│  hazard_types │ facilities │ alert_actions               │
-└─────────────────────────────────────────────────────────┘
-
-```
-
-> 📄 Full architecture details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+Nginx serves the Laravel dashboard and API. Laravel calls the Python risk engine for scores, persists alerts in PostgreSQL/PostGIS, and uses Redis for sessions and caching. MinIO provides local object storage. [Compose services and network layout](docs/ARCHITECTURE.md).
 
 ---
 
 ## 🔄 MVP Flow
 
-The first working loop we are proving:
+1. An operator with permission to generate alerts signs in to the dashboard demo and selects a district. API clients can use the authenticated `POST /api/alerts/generate` route.
+2. Laravel sends the district and scenario inputs to the Python risk engine. The engine returns a risk score, an estimated number of children at risk, and a recommended action.
+3. Laravel saves the score and alert together in PostgreSQL. The operator can reopen the saved demo alert by its UUID.
 
-```
-
-Step 1: INPUT
-POST /alerts/generate
-{
-  "district_id": "<mora-uuid>",
-  "rainfall_mm": 150,
-  "temperature": 38,
-  "sanitation_coverage": 0.11,
-  "under5_population": 38000
-}
-
-Step 2: PROCESS
-Laravel → calls Python risk engine
-Python  → calculates cholera risk score
-Score   → 8.2 / 10 (HIGH)
-
-Step 3: STORE
-risk_scores table ← risk calculation
-alerts table      ← alert generated
-alert_actions     ← accountability log
-
-Step 4: OUTPUT
-{
-  "alert_id": "uuid",
-  "district": "Mora",
-  "risk_level": "HIGH",
-  "score": 8.2,
-  "children_affected": 4180,
-  "message": "HIGH cholera risk in Mora.
-              4,180 children at risk.
-              Pre-position ORS. Alert CHWs immediately.",
-  "priority_score": 7.9,
-  "access_level": "unknown",
-  "capacity_status": "unknown"
-}
-
-```
+The seeded Mora scenario produced **8.4 / 10** and **420** children under five estimated at risk in the local HTTPS rehearsal. [Run the dashboard alert demo](services/app-laravel/README.md#run-the-dashboard-alert-demo).
 
 ---
 
 ## 📊 Current Status
 
-| Component | Status | Notes |
-|-----------|--------|-------|
-| PostgreSQL + PostGIS | ✅ Running | Docker |
-| Redis | ✅ Running | Docker |
-| MinIO | ✅ Running | Docker |
-| Database Schema | ✅ Complete | 10 tables |
-| Cameroon Seed Data | ✅ Loaded | 10 districts, Far North |
-| Organizations | ✅ Seeded | UNICEF, WHO, WFP, Gov |
-| Programs | ✅ Seeded | 5 programs |
-| Risk Engine (Python) | 🔨 In Progress | Cholera scorer |
-| Laravel API | ⏳ Pending | Alert orchestration |
-| SMS Alerts | ⏳ Pending | Africa's Talking |
-| Dashboard | ⏳ Pending | React + Mapbox |
+| Capability | Verified locally |
+| --- | --- |
+| PostgreSQL/PostGIS | Applied migrations from an empty database and verified the Cameroon demo seed. |
+| Risk engine and dashboard | An authorized field officer signed in, generated the Mora alert, and reopened it. |
+| Database backup and restore | Restored the demo database and reopened the same saved alert. |
+| Production Compose and TLS | Served the dashboard over HTTPS, checked secure sessions, and reached the risk engine from Laravel. |
+| Release and rollback | Switched Laravel images and restored the prior image while retaining access to the original alert. |
+
+Field delivery and acknowledgement by SMS or WhatsApp remain planned. The verified workflows above ran locally.
 
 ---
 
 ## 🚀 Quick Start
 
-### Prerequisites
+### Start the local development stack
 
-- Docker Desktop installed
-- Docker Compose v2+
-- Git
+Use Docker with Compose v2, Git, and OpenSSL. Run the commands from the repository root. On Docker Desktop for Windows, enable WSL integration if you are running the commands from WSL.
 
-### Launch
+For a new checkout, copy the environment template and generate a Laravel application key.
 
 ```bash
-# Clone the repository
-git clone https://github.com/openchildrisk/openchildrisk-os
-cd openchildrisk-os
-
-# Configure environment
 cp .env.example .env
-
-# Start infrastructure
-docker compose up -d
-
-# Verify services
-docker compose ps
+openssl rand -base64 32
 ```
 
-### Verify
+In the root `.env`, set `APP_KEY` to `base64:` followed by the generated value. Review the local database and MinIO credentials in the same file. Keep your existing `.env` and application key when restarting a configured stack.
 
 ```bash
-# Check risk engine health
-curl http://localhost:8001/health
-
-# Expected response:
-# {"status": "ok", "service": "risk-engine", "version": "1.0.0"}
+docker compose up -d --build --wait
+docker compose exec -T app php artisan migrate --no-interaction
 ```
 
-> 📄 Full deployment guide: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
+To load the fixtures into a fresh, disposable local demo database, run the seeders.
+
+```bash
+docker compose exec -T app php artisan db:seed --no-interaction
+```
+
+### Open and check the dashboard
+
+Open the dashboard through Nginx on port 8080. Redis port 6379 uses the Redis protocol and is checked with `redis-cli`. [Open the local dashboard](http://localhost:8080/).
+
+```bash
+docker compose ps
+curl -fsS http://localhost:8080/risk-engine/api/v1/health
+docker compose exec -T redis redis-cli ping
+```
+
+The risk endpoint returns `"status":"ok"` and Redis returns `PONG`.
+
+In Docker Desktop, start the Compose group for the checkout, usually `openchildrisk-os`, so Laravel and its dependencies start together. If Laravel reports that `postgres` cannot be resolved, check that the PostgreSQL service is running and shares a Compose network with Laravel. PostgreSQL can pass its own health check while disconnected from Laravel. [Inspect the local Compose network](docs/ARCHITECTURE.md#troubleshoot-the-local-stack).
+
+### Rehearse the production stack locally
+
+These checks use a separate Compose project, loopback ports, a test TLS certificate, and disposable data volumes. [Production Compose rehearsal and prerequisites](docs/VERIFY-PRODUCTION-COMPOSE.md).
+
+```bash
+bash infrastructure/verification/verify-production-compose.sh
+bash infrastructure/verification/verify-production-compose.sh --release-rollback
+```
+
+The rollback runbook lists the exact image-switch commands, observed results, and when a migration requires a separate database recovery plan. [Release and rollback runbook](docs/VERIFY-RELEASE-ROLLBACK.md).
 
 ---
 
@@ -407,6 +336,11 @@ OpenChildRisk OS is built directly on UNICEF's own frameworks:
 | [Data Sources](docs/DATA-SOURCES.md) | Climate, health, and population data |
 | [UNICEF Alignment](docs/UNICEF-ALIGNMENT.md) | Framework mapping |
 | [Pilot: Cameroon](docs/PILOT-CAMEROON.md) | Far North deployment guide |
+| [Migration and seed verification](docs/VERIFY-LARAVEL-MIGRATIONS.md) | Rebuild and check the PostgreSQL/PostGIS schema and demo data |
+| [PostgreSQL backup and restore](docs/VERIFY-DEMO-BACKUP.md) | Restore a demo database and reopen a persisted alert |
+| [Production HTTPS setup](docs/VERIFY-LOCAL-TLS.md) | Configure Nginx TLS and verify the proxy locally |
+| [Production Compose verification](docs/VERIFY-PRODUCTION-COMPOSE.md) | Run the isolated HTTPS alert workflow |
+| [Release and rollback rehearsal](docs/VERIFY-RELEASE-ROLLBACK.md) | Verify image replacement, rollback, and alert persistence |
 
 ---
 
@@ -453,7 +387,7 @@ A: Children are disproportionately affected by climate shocks but often invisibl
 ## Technical
 
 **Q: Can this run offline?**  
-A: Partially. The system is designed for **intermittent connectivity**. Field workers receive SMS/WhatsApp alerts that work offline. Data syncs when connectivity resumes.
+A: The current dashboard needs a connection to the application server. Offline synchronization and field delivery through SMS or WhatsApp are planned.
 
 **Q: What's the minimum hardware requirement?**  
 A: Development: 8GB RAM. Production (single country): 16GB RAM, 500GB storage.
@@ -467,7 +401,7 @@ A: Phase 2 includes connectors for DHIS2, CSV imports, and manual entry. Phase 3
 ## Humanitarian
 
 **Q: Does this work in conflict zones?**  
-A: Yes. The system models conflict as a hazard type and includes displacement tracking. SMS/WhatsApp delivery works in low-infrastructure environments.
+A: The repository models conflict as a hazard and includes conflict ingestion and assessment code. Operational use in conflict-affected settings requires field validation.
 
 **Q: Can multiple organizations use this together?**  
 A: Yes. Multi-tenancy is built-in. UNICEF, WHO, WFP, and NGOs can operate on the same platform with data isolation and coordination capabilities.

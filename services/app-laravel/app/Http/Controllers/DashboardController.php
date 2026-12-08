@@ -20,12 +20,17 @@ class DashboardController extends Controller
                 $sub->select('id')
                     ->from('risk_scores as rs2')
                     ->whereNull('deleted_at')
+                    ->where(function ($query) {
+                        $query->whereNull('calculation_source')
+                            ->orWhere('calculation_source', '!=', RiskScore::DEMO_SOURCE);
+                    })
                     ->whereRaw('rs2.calculated_at = (
                         SELECT MAX(rs3.calculated_at)
                         FROM risk_scores rs3
                         WHERE rs3.district_id = rs2.district_id
                         AND rs3.deleted_at IS NULL
-                    )');
+                        AND (rs3.calculation_source IS NULL OR rs3.calculation_source != ?)
+                    )', [RiskScore::DEMO_SOURCE]);
             })
             ->get()
             ->keyBy('district_id');
@@ -65,10 +70,14 @@ class DashboardController extends Controller
             'total_indicators'       => Indicator::where('active', true)->count(),
             'total_population_groups'=> PopulationGroup::where('active', true)->count(),
             'total_data_sources'     => DataSource::where('active', true)->count(),
-            'total_alerts'           => Alert::where('status', 'pending')->count(),
+            'total_alerts'           => Alert::where('status', 'pending')
+                ->whereDoesntHave('riskScore', fn ($query) => $query
+                    ->where('calculation_source', RiskScore::DEMO_SOURCE))
+                ->count(),
         ];
 
         return Inertia::render('Dashboard', [
+            'alertDemoEnabled' => config('alert-demo.enabled'),
             'mapDistricts' => $districts,
             'stats'        => $stats,
         ]);

@@ -16,6 +16,7 @@
  * Dashboard.jsx <- DashboardController <- Database (Districts, Indicators, etc.)
  */
 
+import { Link } from '@inertiajs/react'
 import AppLayout from '../Layouts/AppLayout'
 import RiskMap from '../Components/RiskMap'
 import { TrendingUp, AlertTriangle, MapPin, Activity, Clock, CheckCircle, AlertCircle } from 'lucide-react'
@@ -27,7 +28,7 @@ import { TrendingUp, AlertTriangle, MapPin, Activity, Clock, CheckCircle, AlertC
  * @param {Array} props.mapDistricts - Array of district objects from database
  * @param {Object} props.stats - System-wide statistics (counts)
  */
-export default function Dashboard({ mapDistricts, stats }) {
+export default function Dashboard({ mapDistricts, stats, alertDemoEnabled }) {
     
     // ========================================================================
     // OPERATIONAL METRICS (Not Platform Metrics)
@@ -172,6 +173,17 @@ export default function Dashboard({ mapDistricts, stats }) {
 
     return (
         <AppLayout title="Risk Intelligence Dashboard">
+            {alertDemoEnabled && (
+                <section className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-blue-100 bg-blue-50 p-4">
+                    <div>
+                        <h2 className="font-semibold text-gray-900">Alert demo</h2>
+                        <p className="text-sm text-gray-700">Run a simulated cholera scenario and review the saved alert.</p>
+                    </div>
+                    <Link href="/alert-demo" className="rounded-md bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800">
+                        Open alert demo
+                    </Link>
+                </section>
+            )}
             {/* ================================================================ */}
             {/* CRITICAL ALERTS BANNER (Urgency Signal)                          */}
             {/* ================================================================ */}

@@ -102,60 +102,11 @@ cd OpenChildRisk-OS
 
 ---
 
-### Step 3 — Configure Environment
+### Step 3 — Start and verify the local stack
 
-```bash
-cp .env.example .env
-```
+Follow the [README quick start](README.md#-quick-start) to create the root `.env`, set the Laravel application key, start Compose, and migrate the database. The same guide covers demo fixtures and the local dashboard, risk engine, and Redis checks.
 
-Open `.env` and review the default values.
-For local development the defaults work out of the box.
-
----
-
-### Step 4 — Start All Services
-
-```bash
-docker compose up -d
-```
-
-This starts:
-- PostgreSQL + PostGIS (port 5432)
-- Redis (port 6379)
-- MinIO (port 9000/9001)
-- Risk Engine — Python FastAPI (port 8001)
-
----
-
-### Step 5 — Verify Everything Is Running
-
-```bash
-docker compose ps
-```
-
-All services should show **healthy** or **running**.
-
----
-
-### Step 6 — Test the Risk Engine
-
-```bash
-curl http://localhost:8001/health
-```
-
-Expected response:
-
-```json
-{
-  "status": "ok",
-  "service": "risk-engine",
-  "version": "1.0.0"
-}
-```
-
----
-
-### Step 7 — Set Up Upstream Remote
+### Step 4 — Set Up Upstream Remote
 
 ```bash
 git remote add upstream https://github.com/LarryCollinsAka/OpenChildRisk-OS.git
@@ -203,8 +154,8 @@ openchildrisk-os/
 ```bash
 # Sync with upstream first
 git fetch upstream
-git checkout main
-git merge upstream/main
+git checkout master
+git merge upstream/master
 
 # Create your feature branch
 git checkout -b feature/your-feature-name
@@ -411,11 +362,12 @@ Paste relevant logs here.
 ```bash
 # Make sure your branch is up to date
 git fetch upstream
-git rebase upstream/main
+git rebase upstream/master
 
 # Test your changes
-docker compose up -d
-curl http://localhost:8001/health
+docker compose up -d --build --wait
+curl -fsS http://localhost:8080/risk-engine/api/v1/health
+docker compose exec -T redis redis-cli ping
 ```
 
 ### PR checklist

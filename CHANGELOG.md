@@ -9,10 +9,19 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-### In Progress
-- Python FastAPI risk engine (cholera scorer)
-- Laravel alert orchestration API
-- End-to-end alert generation loop
+### Added
+
+- Dashboard alert demo with operator sign-in, risk scoring through the Python service, and saved alerts.
+- Local verification for PostgreSQL/PostGIS migrations and seeding, demo backup and restore, production Compose, and Laravel image rollback.
+
+### Changed
+
+- Production Compose routes public traffic through Nginx with HTTPS and keeps the Python API on the internal network.
+- The README and contributor guide use the default Compose dashboard and health URLs. The architecture guide documents service DNS, Redis checks, and how to reconnect a detached PostgreSQL container.
+
+### Security
+
+- API alert generation requires Sanctum authentication and permission in the user's organization.
 
 ---
 

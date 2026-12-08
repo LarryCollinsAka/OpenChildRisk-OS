@@ -1,0 +1,30 @@
+upstream laravel {
+    server app:8000;
+}
+
+server {
+    listen 80 default_server;
+    server_name _;
+
+    return 308 https://${TLS_HOST}$request_uri;
+}
+
+server {
+    listen 443 ssl default_server;
+    server_name _;
+
+    ssl_certificate /etc/nginx/tls/fullchain.pem;
+    ssl_certificate_key /etc/nginx/tls/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    client_max_body_size 20M;
+
+    location / {
+        proxy_pass http://laravel;
+        proxy_set_header Host ${TLS_HOST};
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 60s;
+    }
+}

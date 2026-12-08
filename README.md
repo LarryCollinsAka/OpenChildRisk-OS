@@ -341,7 +341,7 @@ curl http://localhost:8001/health
 # {"status": "ok", "service": "risk-engine", "version": "1.0.0"}
 ```
 
-> 📄 Full deployment guide: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
+> [Production HTTPS setup and local verification](docs/VERIFY-LOCAL-TLS.md)
 
 ---
 

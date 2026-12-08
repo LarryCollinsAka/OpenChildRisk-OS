@@ -92,3 +92,5 @@ ALERT_WORKFLOW_ENGINE_URL=http://127.0.0.1:18749 php vendor/bin/phpunit --do-not
 ```
 
 Stop the rehearsal Nginx with `nginx -p "$tls_dir/" -c nginx.conf -s quit` and stop the Laravel and Python listeners after verification.
+
+The production Compose rehearsal uses the container images, PostgreSQL, and Redis. [Rehearse production Compose locally](VERIFY-PRODUCTION-COMPOSE.md).

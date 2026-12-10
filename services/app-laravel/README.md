@@ -19,6 +19,18 @@ Use a disposable demo database with the Laravel migrations applied and the Camer
 
 Demo alerts belong to the operator's organization and are excluded from the dashboard's operational map scores and pending-alert count.
 
+## Run the Nigeria dashboard demo
+
+With `ALERT_DEMO_ENABLED=true`, open the dashboard, switch **Country** to **Nigeria**, then choose **Open alert demo**. Sign in as a demo operator and select an LGA. The saved alert shows the simulated cholera scenario result and belongs to the operator’s organization. The dashboard shows fixed simulated flood-risk scores. It uses the existing dashboard bands of Critical at 8, High at 6, Medium at 4, and Low below 4. The Nigerian results display child-count estimates as unavailable.
+
+A fresh `db:seed` loads all 14 pilot LGAs. To add only those locations to a local database that already has the seeded geography and accounts, run this from the repository root.
+
+```bash
+docker compose exec -T app php artisan db:seed --class=NigeriaPilotDistrictsSeeder --no-interaction
+```
+
+The [pilot configuration](config/map-demo.php) records GRID3 codes and the boundary source. The existing Kaduna North, Kano Municipal, and Maiduguri points were reused. The other points were derived from their matching GRID3 polygons with PostGIS `ST_PointOnSurface` in EPSG:4326. All 14 six-decimal points passed `ST_Contains` against their source polygons. GRID3 lists Birniwa as Biriniwa under code `18021`. The seeded districts are available to the demo workflow and excluded from active operational district lists.
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:

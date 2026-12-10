@@ -43,10 +43,15 @@ class ExampleTest extends TestCase
     {
         // The full districts migration uses PostGIS. Include the columns
         // selected by the dashboard and the keys referenced by its migrations.
+        Schema::create('countries', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->string('iso3');
+        });
         Schema::create('districts', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->string('name');
             $table->string('code');
+            $table->uuid('country_id')->nullable();
             $table->decimal('centroid_lat', 10, 8)->nullable();
             $table->decimal('centroid_lng', 11, 8)->nullable();
             $table->integer('population')->nullable();

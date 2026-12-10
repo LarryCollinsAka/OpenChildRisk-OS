@@ -3,9 +3,11 @@
 namespace Tests\Feature;
 
 use App\Models\Alert;
+use App\Models\District;
 use App\Models\RiskScore;
 use App\Models\User;
 use App\Services\RiskEngineService;
+use Database\Seeders\NigeriaPilotDistrictsSeeder;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Encryption\Encrypter;
 use Illuminate\Support\Facades\DB;
@@ -194,7 +196,12 @@ class AlertSecurityTest extends TestCase
         config(['alert-demo.enabled' => true]);
         $this->createAlertTables();
         $districtId = (string) Str::uuid();
-        DB::table('districts')->insert(['id' => $districtId, 'name' => 'Test District', 'active' => true]);
+        DB::table('districts')->insert([
+            'id' => $districtId,
+            'name' => 'Test District',
+            'country_id' => DB::table('countries')->where('iso3', 'CMR')->value('id'),
+            'active' => true,
+        ]);
         DB::table('hazard_types')->insert([
             'id' => (string) Str::uuid(),
             'name' => 'Cholera',
@@ -254,6 +261,106 @@ class AlertSecurityTest extends TestCase
             ->component('AlertDemo')
             ->has('savedAlerts', 0)
         );
+    }
+
+    public function test_nigeria_demo_locations_share_ids_and_can_all_save_country_scoped_alerts(): void
+    {
+        config([
+            'app.key' => 'base64:'.base64_encode(Encrypter::generateKey(config('app.cipher'))),
+            'inertia.pages.paths' => [resource_path('js/Pages')],
+            'alert-demo.enabled' => true,
+        ]);
+        $this->withoutVite();
+        $this->createAlertTables();
+
+        $nigeria = DB::table('countries')->where('iso3', 'NGA')->value('id');
+        $expectedStates = ['Kaduna' => 4, 'Kano' => 3, 'Borno' => 3, 'Jigawa' => 4];
+        foreach (array_keys($expectedStates) as $state) {
+            DB::table('states')->insert(['id' => Str::uuid()->toString(), 'name' => $state, 'country_id' => $nigeria]);
+        }
+        $this->seed(NigeriaPilotDistrictsSeeder::class);
+        $pilot = District::where('country_id', $nigeria)->with('state')->get();
+        $this->assertCount(14, $pilot->pluck('id')->unique());
+        $this->assertSame($expectedStates, $pilot->countBy('state.name')->all());
+        $this->seed(NigeriaPilotDistrictsSeeder::class);
+        $this->assertEqualsCanonicalizing($pilot->pluck('id')->all(), District::where('country_id', $nigeria)->pluck('id')->all());
+
+        $cameroonDistrict = Str::uuid()->toString();
+        DB::table('districts')->insert([
+            'id' => $cameroonDistrict,
+            'name' => 'Mora',
+            'country_id' => DB::table('countries')->where('iso3', 'CMR')->value('id'),
+        ]);
+        DB::table('hazard_types')->insert([
+            'id' => Str::uuid()->toString(),
+            'name' => 'Cholera',
+            'code' => 'cholera',
+            'category' => 'disease',
+        ]);
+
+        $engine = $this->mock(RiskEngineService::class);
+        $url = '/alert-demo/generate?country=nigeria';
+        $this->postJson($url, ['district_id' => $pilot->first()->id])->assertUnauthorized();
+
+        $this->actingAs(new User(['active' => true]), 'web')
+            ->postJson($url, ['district_id' => $pilot->first()->id])->assertForbidden();
+
+        $operator = $this->createDemoOperator('nigeria-operator@example.test');
+        $otherOperator = $this->createDemoOperator('other-nigeria-operator@example.test');
+        $this->actingAs($operator, 'web');
+
+        $this->postJson($url, ['district_id' => $cameroonDistrict])->assertUnprocessable()
+            ->assertJsonValidationErrors('district_id');
+        $this->postJson('/alert-demo/generate?country=cameroon', ['district_id' => $pilot->first()->id])
+            ->assertUnprocessable()->assertJsonValidationErrors('district_id');
+        $this->postJson('/alert-demo/generate?country=invalid', ['district_id' => $pilot->first()->id])
+            ->assertUnprocessable()->assertJsonValidationErrors('country');
+        $this->assertDatabaseCount('risk_scores', 0);
+        $this->assertDatabaseCount('alerts', 0);
+
+        $dashboard = $this->get('/?country=nigeria')->assertOk()->viewData('page')['props'];
+        $selector = $this->get('/alert-demo?country=nigeria')->assertOk()->viewData('page')['props'];
+        $this->assertEqualsCanonicalizing($pilot->pluck('id')->all(), array_column($dashboard['mapDistricts'], 'id'));
+        $this->assertEqualsCanonicalizing($pilot->pluck('id')->all(), array_column($selector['districts'], 'id'));
+
+        foreach ($pilot as $location) {
+            $engine->shouldReceive('evaluate')->once()
+                ->with(['district_id' => $location->id] + config('alert-demo.scenario'))
+                ->andReturn([
+                    'score' => 8.4,
+                    'risk_level' => 'HIGH',
+                    'reason' => 'Simulated rainfall and sanitation.',
+                    'children_at_risk' => 420,
+                    'time_window_days' => 5,
+                    'message' => 'Simulated cholera risk.',
+                    'action' => 'Pre-position ORS.',
+                ]);
+            $response = $this->post($url, ['district_id' => $location->id])->assertSessionHasNoErrors();
+            $alert = Alert::where('district_id', $location->id)->sole();
+            $result = '/alert-demo/'.$alert->id.'?country=nigeria';
+            $response->assertRedirect($result);
+            $this->get($result)->assertInertia(fn (Assert $page) => $page
+                ->where('alert.id', $alert->id)
+                ->where('alert.district_id', $location->id)
+                ->where('alert.district', $location->name)
+                ->where('alert.state', $location->state->name)
+                ->where('alert.action', 'Pre-position ORS.'));
+            $this->get('/alert-demo/'.$alert->id)->assertNotFound();
+        }
+
+        $this->get('/alert-demo')->assertInertia(fn (Assert $page) => $page
+            ->has('districts', 1)
+            ->where('districts.0.id', $cameroonDistrict)
+            ->has('savedAlerts', 0));
+        $this->get('/?country=nigeria')->assertInertia(fn (Assert $page) => $page
+            ->where('stats.total_districts', 14)
+            ->where('stats.total_states', 4)
+            ->where('stats.total_alerts', 14));
+        $this->actingAs($otherOperator, 'web')->get('/alert-demo?country=nigeria')
+            ->assertInertia(fn (Assert $page) => $page->has('savedAlerts', 0));
+
+        $this->assertDatabaseCount('risk_scores', 14);
+        $this->assertDatabaseCount('alerts', 14);
     }
 
     private function createDemoOperator(string $email): User
@@ -332,10 +439,32 @@ class AlertSecurityTest extends TestCase
 
         // The full schema requires PostGIS. Provide only the referenced tables
         // needed by the portable hazard, risk score, and alert migrations.
+        Schema::create('countries', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->string('iso3');
+        });
+        foreach (['CMR', 'NGA'] as $iso3) {
+            DB::table('countries')->insert(['id' => Str::uuid()->toString(), 'iso3' => $iso3]);
+        }
+        Schema::create('states', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->uuid('country_id');
+            $table->string('name');
+        });
         Schema::create('districts', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->string('name');
+            $table->string('code')->nullable()->unique();
+            $table->uuid('country_id')->nullable();
+            $table->uuid('state_id')->nullable();
+            $table->string('admin_level')->nullable();
+            $table->string('district_type')->nullable();
+            $table->string('external_source')->nullable();
+            $table->string('external_id')->nullable();
+            $table->double('centroid_lat')->nullable();
+            $table->double('centroid_lng')->nullable();
             $table->boolean('active')->default(true);
+            $table->timestamps();
         });
         Schema::create('users', function (Blueprint $table) {
             $table->uuid('id')->primary();

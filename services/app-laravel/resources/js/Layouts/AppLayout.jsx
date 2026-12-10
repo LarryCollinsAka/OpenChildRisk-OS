@@ -12,7 +12,7 @@ import {
     FileText
 } from 'lucide-react'
 
-export default function AppLayout({ children, title }) {
+export default function AppLayout({ children, title, titleControls }) {
     const navigation = [
         { name: 'Dashboard', href: '/', icon: LayoutDashboard, current: true },
         { name: 'Risk Assessment', href: '/risk', icon: AlertTriangle, current: false },
@@ -88,10 +88,11 @@ export default function AppLayout({ children, title }) {
                 {/* Top Bar */}
                 <div className="sticky top-0 z-10 flex h-16 bg-white border-b border-gray-200">
                     <div className="flex flex-1 justify-between px-8">
-                        <div className="flex flex-1 items-center">
+                        <div className="flex flex-1 items-center gap-4">
                             <h1 className="text-xl font-semibold text-gray-900">
                                 {title || 'Dashboard'}
                             </h1>
+                            {titleControls}
                         </div>
                         <div className="ml-4 flex items-center space-x-4">
                             {/* Breadcrumb / Actions can go here */}

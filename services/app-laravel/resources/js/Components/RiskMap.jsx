@@ -1,7 +1,8 @@
-import { MapContainer, TileLayer, Circle, Popup, Marker } from 'react-leaflet'
+import { MapContainer, TileLayer, Circle, CircleMarker, Popup, Marker, useMap } from 'react-leaflet'
 import { useEffect } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
+import { riskColors } from './riskColors'
 
 // Fix Leaflet default icon issue with Vite
 delete L.Icon.Default.prototype._getIconUrl
@@ -11,23 +12,21 @@ L.Icon.Default.mergeOptions({
     shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png',
 })
 
-export default function RiskMap({ districts, facilities }) {
-    // Far North Region center
+function FitPilotLocations({ districts }) {
+    const map = useMap()
+    useEffect(() => {
+        if (districts.length) {
+            map.fitBounds(districts.map(district => [district.lat, district.lng]), { padding: [30, 30], maxZoom: 9, animate: false })
+        }
+    }, [districts, map])
+
+    return null
+}
+
+export default function RiskMap({ districts, facilities, pilot = false }) {
     const center = [10.5, 14.5]
     const zoom = 8
-
-    // Risk level colors
-    const getRiskColor = (risk) => {
-        if (risk >= 8) return '#dc2626' // red-600 - Critical
-        if (risk >= 6) return '#ea580c' // orange-600 - High
-        if (risk >= 4) return '#eab308' // yellow-500 - Medium
-        return '#16a34a' // green-600 - Low
-    }
-
-    const getRiskRadius = (risk) => {
-        return risk * 3000 // Scale circle size by risk
-    }
-
+    const RiskMarker = pilot ? CircleMarker : Circle
     return (
         <div className="h-full w-full rounded-lg overflow-hidden border-2 border-gray-200">
             <MapContainer
@@ -35,22 +34,26 @@ export default function RiskMap({ districts, facilities }) {
                 zoom={zoom}
                 style={{ height: '100%', width: '100%' }}
                 scrollWheelZoom={true}
+                zoomAnimation={!pilot}
             >
                 <TileLayer
                     attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
                     url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                 />
 
+                {pilot && <FitPilotLocations districts={districts} />}
+
                 {/* District Risk Circles */}
                 {districts.map((district) => (
-                    <Circle
-                        key={district.name}
+                    <RiskMarker
+                        key={district.id ?? district.name}
                         center={[district.lat, district.lng]}
-                        radius={getRiskRadius(district.risk)}
+                        radius={pilot ? 7 : (district.risk ?? 0) * 3000}
+                        className={pilot ? `pilot-lga-marker pilot-lga-${district.id}` : undefined}
                         pathOptions={{
-                            fillColor: getRiskColor(district.risk),
-                            fillOpacity: 0.4,
-                            color: getRiskColor(district.risk),
+                            fillColor: riskColors[district.status],
+                            fillOpacity: pilot ? 0.75 : 0.4,
+                            color: riskColors[district.status],
                             weight: 2,
                         }}
                     >
@@ -58,14 +61,17 @@ export default function RiskMap({ districts, facilities }) {
                             <div className="p-2">
                                 <h3 className="font-bold text-lg mb-2">{district.name}</h3>
                                 <div className="space-y-1 text-sm">
-                                    <p><span className="font-semibold">Risk Score:</span> {district.risk}/10</p>
+                                    {pilot && <p>{district.state}</p>}
+                                    <p><span className="font-semibold">{pilot ? 'Simulated flood-risk score:' : 'Risk Score:'}</span>{' '}
+                                        {district.risk == null ? 'Unavailable' : `${pilot ? district.risk.toFixed(1) : district.risk}/10`}
+                                    </p>
                                     <p><span className="font-semibold">Status:</span> {district.status}</p>
-                                    <p><span className="font-semibold">Vulnerable Children:</span> {district.population}</p>
-                                    <p><span className="font-semibold">Key Factors:</span> {district.factors}</p>
+                                    <p><span className="font-semibold">Vulnerable Children:</span> {district.population ?? 'Unavailable'}</p>
+                                    {!pilot && <p><span className="font-semibold">Key Factors:</span> {district.factors}</p>}
                                 </div>
                             </div>
                         </Popup>
-                    </Circle>
+                    </RiskMarker>
                 ))}
 
                 {/* Health Facilities */}

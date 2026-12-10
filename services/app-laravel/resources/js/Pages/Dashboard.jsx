@@ -16,9 +16,11 @@
  * Dashboard.jsx <- DashboardController <- Database (Districts, Indicators, etc.)
  */
 
-import { Link } from '@inertiajs/react'
+import { Link, router } from '@inertiajs/react'
 import AppLayout from '../Layouts/AppLayout'
 import RiskMap from '../Components/RiskMap'
+import NigeriaDashboard from '../Components/NigeriaDashboard'
+import { countryQuery } from '../Components/demoCountry'
 import { TrendingUp, AlertTriangle, MapPin, Activity, Clock, CheckCircle, AlertCircle } from 'lucide-react'
 
 /**
@@ -28,7 +30,7 @@ import { TrendingUp, AlertTriangle, MapPin, Activity, Clock, CheckCircle, AlertC
  * @param {Array} props.mapDistricts - Array of district objects from database
  * @param {Object} props.stats - System-wide statistics (counts)
  */
-export default function Dashboard({ mapDistricts, stats, alertDemoEnabled }) {
+function CameroonDashboard({ mapDistricts, stats }) {
     
     // ========================================================================
     // OPERATIONAL METRICS (Not Platform Metrics)
@@ -172,23 +174,7 @@ export default function Dashboard({ mapDistricts, stats, alertDemoEnabled }) {
     ]
 
     return (
-        <AppLayout title="Risk Intelligence Dashboard">
-            {alertDemoEnabled && (
-                <section className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-blue-100 bg-blue-50 p-4">
-                    <div>
-                        <h2 className="font-semibold text-gray-900">Alert demo</h2>
-                        <p className="text-sm text-gray-700">Run a simulated cholera scenario and review the saved alert.</p>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                        <Link href="/map-demo" className="rounded-md border border-blue-700 px-4 py-2 text-sm font-semibold text-blue-800 hover:bg-blue-100">
-                            Open pilot map demo
-                        </Link>
-                        <Link href="/alert-demo" className="rounded-md bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800">
-                            Open alert demo
-                        </Link>
-                    </div>
-                </section>
-            )}
+        <>
             {/* ================================================================ */}
             {/* CRITICAL ALERTS BANNER (Urgency Signal)                          */}
             {/* ================================================================ */}
@@ -439,6 +425,42 @@ export default function Dashboard({ mapDistricts, stats, alertDemoEnabled }) {
                     </div>
                 </div>
             </div>
-        </AppLayout>
+        </>
     )
+}
+
+export default function Dashboard({ country = 'cameroon', alertDemoEnabled, ...props }) {
+    const nigeria = country === 'nigeria';
+    const titleControls = alertDemoEnabled && (
+        <label className="flex items-center gap-2 text-sm font-medium text-gray-700">
+            Country
+            <select value={country} className="rounded-md border border-gray-300 bg-white px-2 py-1"
+                onChange={event => router.get('/' + countryQuery(event.target.value), {}, { preserveScroll: true })}>
+                <option value="cameroon">Cameroon</option>
+                <option value="nigeria">Nigeria</option>
+            </select>
+        </label>
+    );
+
+    return (
+        <AppLayout title={`Risk Intelligence Dashboard — ${nigeria ? 'Nigeria' : 'Cameroon'}`} titleControls={titleControls}>
+            {alertDemoEnabled && (
+                <section className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-blue-100 bg-blue-50 p-4">
+                    <div>
+                        <h2 className="font-semibold text-gray-900">Alert demo</h2>
+                        <p className="text-sm text-gray-700">Run a simulated cholera scenario and review the saved alert.</p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                        <Link href="/map-demo" className="rounded-md border border-blue-700 px-4 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50">
+                            Open pilot map demo
+                        </Link>
+                        <Link href={'/alert-demo' + countryQuery(country)} className="rounded-md bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800">
+                            Open alert demo
+                        </Link>
+                    </div>
+                </section>
+            )}
+            {nigeria ? <NigeriaDashboard {...props} /> : <CameroonDashboard {...props} />}
+        </AppLayout>
+    );
 }

@@ -60,7 +60,8 @@ class DatabaseSeeder extends Seeder
             DataSourceSeeder::class,            // CHIRPS, DHIS2, ACLED, etc.
             FarNorthCameroonDistrictsSeeder::class,  // Far North districts
             BertouaDistrictsSeeder::class,      // East Region districts (if exists)
-            DistrictTranslationsSeeder::class,  // District translations
+            DistrictTranslationsSeeder::class,
+            NigeriaPilotDistrictsSeeder::class,  // District translations
         ]);
 
         $this->command->newLine();

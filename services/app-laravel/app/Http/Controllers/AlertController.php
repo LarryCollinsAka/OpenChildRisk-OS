@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Alert;
 use App\Models\District;
 use App\Models\RiskScore;
+use App\Services\AlertDemoLocations;
 use App\Services\RiskEngineService;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
@@ -45,30 +46,42 @@ class AlertController extends Controller
         abort_unless($user, 401);
         abort_unless($user->active && $user->canCreateAlerts(), 403);
 
-        $request->merge(config('alert-demo.scenario'));
+        $country = AlertDemoLocations::country($request);
+        $data = $request->validate(['district_id' => ['required', 'uuid']]);
+        $district = AlertDemoLocations::districts($country)->find($data['district_id']);
 
-        [, $alert] = $this->createAlert($request, RiskScore::DEMO_SOURCE, $user->organization_id);
-
-        return to_route('alert-demo.show', ['alertId' => $alert->id]);
-    }
-
-    private function createAlert(Request $request, string $source, ?string $organizationId = null): array
-    {
-        $districtExists = Rule::exists('districts', 'id');
-
-        if ($source === RiskScore::DEMO_SOURCE) {
-            $districtExists->where('active', true);
+        if (! $district) {
+            throw ValidationException::withMessages(['district_id' => 'Select a location in the chosen country.']);
         }
 
+        $request->merge(config('alert-demo.scenario'));
+
+        [, $alert] = $this->createAlert($request, RiskScore::DEMO_SOURCE, $user->organization_id, $district);
+
+        return to_route('alert-demo.show', ['alertId' => $alert->id] + AlertDemoLocations::routeCountry($country));
+    }
+
+    private function createAlert(
+        Request $request,
+        string $source,
+        ?string $organizationId = null,
+        ?District $district = null,
+    ): array {
         $data = $request->validate([
-            'district_id'         => ['required', 'uuid', $districtExists],
+            'district_id'         => ['required', 'uuid', Rule::exists('districts', 'id')],
             'rainfall_mm'         => 'required|numeric|min:0',
             'temperature'         => 'required|numeric',
             'sanitation_coverage' => 'required|numeric|between:0,1',
             'under5_population'   => 'required|integer|min:0',
         ]);
 
-        $district = District::findOrFail($data['district_id']);
+        if (! $district) {
+            $district = District::findOrFail($data['district_id']);
+
+            if (array_key_exists($district->code ?? '', AlertDemoLocations::nigeriaFixtures())) {
+                throw ValidationException::withMessages(['district_id' => 'Use the alert demo for this pilot location.']);
+            }
+        }
 
         // Resolve hazard_type_id from hazard_types table
         $hazardTypeId = DB::table('hazard_types')

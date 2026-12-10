@@ -26,9 +26,13 @@ class MapDemoController extends Controller
                 'lng' => $district->centroid_lng,
             ]);
 
+        $nigeria = config('map-demo.nigeria');
+        $nigeria['locations'] = array_values(array_filter($nigeria['locations'], fn (array $location) =>
+            in_array($location['code'], $nigeria['original_sample_codes'], true)));
+
         return Inertia::render('MapDemo', [
             'cameroon' => $cameroon,
-            'nigeria' => config('map-demo.nigeria'),
+            'nigeria' => $nigeria,
         ]);
     }
 }

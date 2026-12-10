@@ -2,11 +2,9 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Alert;
 use App\Models\District;
-use App\Models\RiskScore;
 use App\Models\User;
-use Illuminate\Database\Eloquent\Builder;
+use App\Services\AlertDemoLocations;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -18,43 +16,37 @@ class AlertDemoController extends Controller
 {
     public function show(Request $request, ?string $alertId = null): Response
     {
+        $country = AlertDemoLocations::country($request);
         $user = $request->user('web');
 
         if (! $user) {
-            return Inertia::render('AlertDemo');
+            return Inertia::render('AlertDemo', ['country' => $country]);
         }
 
         abort_unless($user->active && $user->canCreateAlerts(), 403);
 
-        $alerts = Alert::query()
-            ->where('organization_id', $user->organization_id)
-            ->whereHas('riskScore', fn (Builder $query) => $query
-                ->where('calculation_source', RiskScore::DEMO_SOURCE));
+        $alerts = AlertDemoLocations::alerts($country, $user)->with(['district.state', 'riskScore']);
 
-        $selected = $alertId
-            ? (clone $alerts)->with(['district', 'riskScore'])->findOrFail($alertId)
-            : null;
+        $selected = $alertId ? (clone $alerts)->findOrFail($alertId) : null;
+        $districts = AlertDemoLocations::districts($country)->with('state:id,name')->orderBy('name')->get();
 
         return Inertia::render('AlertDemo', [
+            'country' => $country,
             'operator' => $user->name,
-            'districts' => District::query()->where('active', true)->orderBy('name')->get(['id', 'name']),
+            'districts' => $districts->map(fn (District $district) => [
+                'id' => $district->id,
+                'name' => $district->name,
+                'state' => $district->state?->name,
+            ]),
             'scenario' => config('alert-demo.scenario'),
-            'savedAlerts' => $alerts->latest()->orderByDesc('id')->limit(10)->get(['id', 'title']),
-            'alert' => $selected ? [
-                'id' => $selected->id,
-                'district' => $selected->district->name,
-                'status' => $selected->status,
-                'score' => $selected->riskScore->score,
-                'severity' => $selected->severity,
-                'reason' => $selected->riskScore->reason,
-                'children' => $selected->riskScore->children_at_risk,
-                'action' => $selected->recommended_action,
-            ] : null,
+            'savedAlerts' => $alerts->latest()->orderByDesc('id')->limit(10)->get()->map(AlertDemoLocations::alertDetails(...)),
+            'alert' => $selected ? AlertDemoLocations::alertDetails($selected) : null,
         ]);
     }
 
     public function login(Request $request): RedirectResponse
     {
+        $country = AlertDemoLocations::country($request);
         $credentials = $request->validate([
             'email' => ['required', 'email'],
             'password' => ['required', 'string'],
@@ -68,15 +60,16 @@ class AlertDemoController extends Controller
 
         $request->session()->regenerate();
 
-        return to_route('alert-demo.show');
+        return to_route('alert-demo.show', AlertDemoLocations::routeCountry($country));
     }
 
     public function logout(Request $request): RedirectResponse
     {
+        $country = AlertDemoLocations::country($request);
         Auth::guard('web')->logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return to_route('alert-demo.show');
+        return to_route('alert-demo.show', AlertDemoLocations::routeCountry($country));
     }
 }

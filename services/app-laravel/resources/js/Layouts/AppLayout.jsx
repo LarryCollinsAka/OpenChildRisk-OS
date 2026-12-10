@@ -25,10 +25,35 @@ export default function AppLayout({ children, title, titleControls }) {
         { name: 'Reports', href: '/reports', icon: FileText, current: false },
     ]
 
+    const navigationLinks = (
+        <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+            {navigation.map((item) => {
+                const Icon = item.icon
+                return (
+                    <Link
+                        key={item.name}
+                        href={item.href}
+                        className={`
+                            flex items-center px-3 py-2 text-sm font-medium rounded-lg
+                            transition-colors duration-150
+                            ${item.current
+                                ? 'bg-blue-50 text-blue-700'
+                                : 'text-gray-700 hover:bg-gray-50 hover:text-gray-900'
+                            }
+                        `}
+                    >
+                        <Icon className="w-5 h-5 mr-3" />
+                        {item.name}
+                    </Link>
+                )
+            })}
+        </nav>
+    )
+
     return (
         <div className="min-h-screen bg-gray-50">
             {/* Sidebar */}
-            <div className="fixed inset-y-0 left-0 w-64 bg-white border-r border-gray-200">
+            <div className="fixed inset-y-0 left-0 hidden w-64 lg:block bg-white border-r border-gray-200">
                 {/* Logo */}
                 <div className="flex items-center h-16 px-6 border-b border-gray-200">
                     <div className="flex items-center space-x-3">
@@ -42,29 +67,7 @@ export default function AppLayout({ children, title, titleControls }) {
                     </div>
                 </div>
 
-                {/* Navigation */}
-                <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
-                    {navigation.map((item) => {
-                        const Icon = item.icon
-                        return (
-                            <Link
-                                key={item.name}
-                                href={item.href}
-                                className={`
-                                    flex items-center px-3 py-2 text-sm font-medium rounded-lg
-                                    transition-colors duration-150
-                                    ${item.current 
-                                        ? 'bg-blue-50 text-blue-700' 
-                                        : 'text-gray-700 hover:bg-gray-50 hover:text-gray-900'
-                                    }
-                                `}
-                            >
-                                <Icon className="w-5 h-5 mr-3" />
-                                {item.name}
-                            </Link>
-                        )
-                    })}
-                </nav>
+                {navigationLinks}
 
                 {/* User Menu */}
                 <div className="absolute bottom-0 left-0 right-0 p-4 border-t border-gray-200 bg-white">
@@ -84,17 +87,21 @@ export default function AppLayout({ children, title, titleControls }) {
             </div>
 
             {/* Main Content */}
-            <div className="pl-64">
+            <div className="min-w-0 lg:pl-64">
+                <details className="border-b border-gray-200 bg-white px-4 py-2 lg:hidden">
+                    <summary className="cursor-pointer text-sm font-medium text-gray-900">OpenChildRisk navigation</summary>
+                    {navigationLinks}
+                </details>
                 {/* Top Bar */}
-                <div className="sticky top-0 z-10 flex h-16 bg-white border-b border-gray-200">
-                    <div className="flex flex-1 justify-between px-8">
-                        <div className="flex flex-1 items-center gap-4">
-                            <h1 className="text-xl font-semibold text-gray-900">
+                <div className="sticky top-0 z-10 flex min-h-16 bg-white border-b border-gray-200">
+                    <div className="flex min-w-0 flex-1 justify-between px-4 py-2 sm:px-8">
+                        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1">
+                            <h1 className="text-base font-semibold text-gray-900 sm:text-xl">
                                 {title || 'Dashboard'}
                             </h1>
                             {titleControls}
                         </div>
-                        <div className="ml-4 flex items-center space-x-4">
+                        <div className="ml-4 hidden items-center space-x-4 xl:flex">
                             {/* Breadcrumb / Actions can go here */}
                             <div className="flex items-center space-x-2">
                                 <span className="px-3 py-1 text-xs font-medium text-green-700 bg-green-50 rounded-full">
@@ -109,7 +116,7 @@ export default function AppLayout({ children, title, titleControls }) {
                 </div>
 
                 {/* Page Content */}
-                <main className="p-8">
+                <main className="p-4 sm:p-8">
                     {children}
                 </main>
             </div>

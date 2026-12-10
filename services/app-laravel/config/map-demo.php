@@ -5,6 +5,7 @@ return [
         'source' => [
             'name' => 'GRID3 Nigeria Operational LGA Boundaries',
             'credit' => 'eHealth Africa and Proxy Logics (2020)',
+            'credit_year' => 2020,
             'url' => 'https://services3.arcgis.com/BU6Aadhn6tbBEdyk/ArcGIS/rest/services/NGA_LGA_Boundaries_2/FeatureServer/0',
         ],
         'original_sample_codes' => ['19009', '20043', '124'],

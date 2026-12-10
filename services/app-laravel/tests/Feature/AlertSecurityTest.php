@@ -322,6 +322,15 @@ class AlertSecurityTest extends TestCase
         $selector = $this->get('/alert-demo?country=nigeria')->assertOk()->viewData('page')['props'];
         $this->assertEqualsCanonicalizing($pilot->pluck('id')->all(), array_column($dashboard['mapDistricts'], 'id'));
         $this->assertEqualsCanonicalizing($pilot->pluck('id')->all(), array_column($selector['districts'], 'id'));
+        $this->assertSame([], $dashboard['recentActivity']);
+        $this->assertNull($dashboard['latestAlertAt']);
+        $this->assertSame(2020, $dashboard['boundarySource']['credit_year']);
+        foreach ($dashboard['mapDistricts'] as $location) {
+            $status = collect($dashboard['riskBands'])->first(fn (array $band) => $location['risk'] >= $band['minimum'])['status'];
+            $this->assertSame($status, $location['status']);
+            $this->assertSame('Demo score; contributing factors not recorded.', $location['factors']);
+            $this->assertNull($location['population']);
+        }
 
         foreach ($pilot as $location) {
             $engine->shouldReceive('evaluate')->once()
@@ -352,15 +361,44 @@ class AlertSecurityTest extends TestCase
             ->has('districts', 1)
             ->where('districts.0.id', $cameroonDistrict)
             ->has('savedAlerts', 0));
+        $jere = $pilot->firstWhere('name', 'Jere');
+        $jereAlert = Alert::where('district_id', $jere->id)->sole();
+        $this->travelTo(now()->startOfDay()->addHours(12));
+        $recordedAt = now()->subHour();
+        Alert::query()->update(['created_at' => now()->subDay()]);
+        $jereAlert->forceFill(['created_at' => $recordedAt])->save();
+
+        $engine->shouldReceive('evaluate')->once()
+            ->with(['district_id' => $cameroonDistrict] + config('alert-demo.scenario'))
+            ->andReturn([
+                'score' => 8.4,
+                'risk_level' => 'HIGH',
+                'reason' => 'Simulated rainfall and sanitation.',
+                'children_at_risk' => 420,
+                'time_window_days' => 5,
+                'message' => 'Simulated cholera risk.',
+                'action' => 'Pre-position ORS.',
+            ]);
+        $this->post('/alert-demo/generate', ['district_id' => $cameroonDistrict])->assertSessionHasNoErrors();
+
         $this->get('/?country=nigeria')->assertInertia(fn (Assert $page) => $page
             ->where('stats.total_districts', 14)
             ->where('stats.total_states', 4)
-            ->where('stats.total_alerts', 14));
+            ->where('stats.total_alerts', 14)
+            ->where('savedAlerts.0.id', $jereAlert->id)
+            ->where('latestAlertAt', $recordedAt->toISOString())
+            ->has('recentActivity', 1, fn (Assert $event) => $event
+                ->where('id', $jereAlert->id)
+                ->where('location', 'Jere')
+                ->where('state', 'Borno')
+                ->where('recordedAt', $recordedAt->toISOString())));
         $this->actingAs($otherOperator, 'web')->get('/alert-demo?country=nigeria')
             ->assertInertia(fn (Assert $page) => $page->has('savedAlerts', 0));
+        $this->get('/?country=nigeria')->assertInertia(fn (Assert $page) => $page
+            ->has('savedAlerts', 0)->has('recentActivity', 0)->where('latestAlertAt', null));
 
-        $this->assertDatabaseCount('risk_scores', 14);
-        $this->assertDatabaseCount('alerts', 14);
+        $this->assertDatabaseCount('risk_scores', 15);
+        $this->assertDatabaseCount('alerts', 15);
     }
 
     private function createDemoOperator(string $email): User

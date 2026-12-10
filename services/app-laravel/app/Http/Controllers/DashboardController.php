@@ -13,6 +13,13 @@ use Inertia\Inertia;
 
 class DashboardController extends Controller
 {
+    private const RISK_BANDS = [
+        ['status' => 'Critical', 'minimum' => 8],
+        ['status' => 'High', 'minimum' => 6],
+        ['status' => 'Medium', 'minimum' => 4],
+        ['status' => 'Low', 'minimum' => 0],
+    ];
+
     public function index(Request $request)
     {
         $country = AlertDemoLocations::country($request);
@@ -81,6 +88,7 @@ class DashboardController extends Controller
 
         return Inertia::render('Dashboard', [
             'country' => $country,
+            'riskBands' => self::RISK_BANDS,
             'alertDemoEnabled' => config('alert-demo.enabled'),
             'mapDistricts' => $districts,
             'stats'        => $stats,
@@ -103,6 +111,7 @@ class DashboardController extends Controller
                 'risk' => $fixture['risk'],
                 'status' => self::riskStatus($fixture['risk']),
                 'population' => null,
+                'factors' => $fixture['factors'] ?? 'Demo score; contributing factors not recorded.',
             ] : null;
         })->filter()->values();
 
@@ -111,8 +120,14 @@ class DashboardController extends Controller
             ? AlertDemoLocations::alerts('nigeria', $operator)
             : null;
 
+        $savedAlerts = $alerts?->with(['district.state', 'riskScore'])->latest()->orderByDesc('id')
+            ->limit(10)->get() ?? collect();
+        $now = now();
+        $today = $now->copy()->startOfDay();
+
         return Inertia::render('Dashboard', [
             'country' => 'nigeria',
+            'riskBands' => self::RISK_BANDS,
             'alertDemoEnabled' => true,
             'mapDistricts' => $locations,
             'boundarySource' => config('map-demo.nigeria.source'),
@@ -121,19 +136,26 @@ class DashboardController extends Controller
                 'total_states' => $locations->pluck('state')->unique()->count(),
                 'total_alerts' => $alerts?->count(),
             ],
-            'savedAlerts' => $alerts?->with(['district.state', 'riskScore'])->latest()->orderByDesc('id')
-                ->limit(10)->get()->map(AlertDemoLocations::alertDetails(...)) ?? [],
+            'savedAlerts' => $savedAlerts->map(AlertDemoLocations::alertDetails(...)),
+            'recentActivity' => $savedAlerts->filter(fn (Alert $alert) => $alert->created_at?->between($today, $now))
+                ->map(fn (Alert $alert) => [
+                    'id' => $alert->id,
+                    'location' => $alert->district->name,
+                    'state' => $alert->district->state?->name,
+                    'recordedAt' => $alert->created_at->toISOString(),
+                ])->values(),
+            'latestAlertAt' => $savedAlerts->first()?->created_at?->toISOString(),
         ]);
     }
 
     private static function riskStatus(?float $score): string
     {
-        return match (true) {
-            $score >= 8 => 'Critical',
-            $score >= 6 => 'High',
-            $score >= 4 => 'Medium',
-            $score !== null => 'Low',
-            default => 'No data',
-        };
+        foreach (self::RISK_BANDS as $band) {
+            if ($score !== null && $score >= $band['minimum']) {
+                return $band['status'];
+            }
+        }
+
+        return 'No data';
     }
 }

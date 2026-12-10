@@ -8,6 +8,7 @@ use App\Services\AlertDemoLocations;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -17,10 +18,11 @@ class AlertDemoController extends Controller
     public function show(Request $request, ?string $alertId = null): Response
     {
         $country = AlertDemoLocations::country($request);
+        $districtId = $this->preselectedDistrictId($request, $country);
         $user = $request->user('web');
 
         if (! $user) {
-            return Inertia::render('AlertDemo', ['country' => $country]);
+            return Inertia::render('AlertDemo', ['country' => $country, 'preselectedDistrictId' => $districtId]);
         }
 
         abort_unless($user->active && $user->canCreateAlerts(), 403);
@@ -32,6 +34,7 @@ class AlertDemoController extends Controller
 
         return Inertia::render('AlertDemo', [
             'country' => $country,
+            'preselectedDistrictId' => $districtId,
             'operator' => $user->name,
             'districts' => $districts->map(fn (District $district) => [
                 'id' => $district->id,
@@ -60,7 +63,23 @@ class AlertDemoController extends Controller
 
         $request->session()->regenerate();
 
-        return to_route('alert-demo.show', AlertDemoLocations::routeCountry($country));
+        $query = AlertDemoLocations::routeCountry($country);
+        if ($districtId = $this->preselectedDistrictId($request, $country)) {
+            $query['district_id'] = $districtId;
+        }
+
+        return to_route('alert-demo.show', $query);
+    }
+
+    private function preselectedDistrictId(Request $request, string $country): ?string
+    {
+        $candidate = $request->query('district_id');
+
+        if ($country !== 'nigeria' || ! is_string($candidate) || ! Str::isUuid($candidate)) {
+            return null;
+        }
+
+        return AlertDemoLocations::districts($country)->whereKey($candidate)->value('id');
     }
 
     public function logout(Request $request): RedirectResponse

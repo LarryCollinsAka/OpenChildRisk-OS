@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react'
 import { useEffect, useState } from 'react'
 import { CircleMarker, MapContainer, TileLayer, Tooltip, useMap } from 'react-leaflet'
 import 'leaflet/dist/leaflet.css'
+import { countryQuery, groupByState } from '../Components/demoCountry'
 
 function MapView({ locations, selected }) {
     const map = useMap()
@@ -23,10 +24,10 @@ function MapView({ locations, selected }) {
 
 export default function MapDemo({ cameroon, nigeria }) {
     const [country, setCountry] = useState('CMR')
-    const [code, setCode] = useState('')
+    const [locationId, setLocationId] = useState('')
     const isNigeria = country === 'NGA'
     const locations = isNigeria ? nigeria.locations : cameroon
-    const selected = locations.find(location => location.code === code)
+    const selected = locations.find(location => location.id === locationId)
 
     return (
         <main className="min-h-screen bg-gray-50 px-4 py-8 sm:px-8">
@@ -36,11 +37,10 @@ export default function MapDemo({ cameroon, nigeria }) {
                         <Link href="/" className="text-sm font-medium text-blue-700 hover:underline">Dashboard</Link>
                         <h1 className="mt-1 text-2xl font-semibold text-gray-900">Pilot map demo</h1>
                     </div>
-                    {!isNigeria && (
-                        <Link href="/alert-demo" className="rounded-md bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800">
-                            Run the simulated Cameroon alert
-                        </Link>
-                    )}
+                    <Link href={'/alert-demo' + countryQuery(isNigeria ? 'nigeria' : 'cameroon', selected?.id)}
+                        className="rounded-md bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800">
+                        {isNigeria ? 'Run the simulated Nigeria alert' : 'Run the simulated Cameroon alert'}
+                    </Link>
                 </header>
 
                 <section className="space-y-4 rounded-lg border border-gray-200 bg-white p-4 sm:p-5">
@@ -52,7 +52,7 @@ export default function MapDemo({ cameroon, nigeria }) {
                                 value={country}
                                 onChange={event => {
                                     setCountry(event.target.value)
-                                    setCode('')
+                                    setLocationId('')
                                 }}
                             >
                                 <option value="CMR">Cameroon</option>
@@ -60,16 +60,22 @@ export default function MapDemo({ cameroon, nigeria }) {
                             </select>
                         </label>
                         <label className="grid gap-1 text-sm font-medium text-gray-900">
-                            {isNigeria ? 'Sample LGA' : 'Pilot district'}
+                            {isNigeria ? 'Pilot LGA' : 'Pilot district'}
                             <select
                                 className="rounded-md border border-gray-300 bg-white px-3 py-2"
-                                value={code}
-                                onChange={event => setCode(event.target.value)}
+                                value={locationId}
+                                onChange={event => setLocationId(event.target.value)}
                                 disabled={!locations.length}
                             >
                                 <option value="">All locations</option>
-                                {locations.map(location => (
-                                    <option key={location.code} value={location.code}>
+                                {isNigeria ? [...groupByState(locations)].map(([state, districts]) => (
+                                    <optgroup key={state} label={state}>
+                                        {districts.map(location => (
+                                            <option key={location.id} value={location.id}>{location.name}</option>
+                                        ))}
+                                    </optgroup>
+                                )) : locations.map(location => (
+                                    <option key={location.id} value={location.id}>
                                         {location.name}{location.state ? ` — ${location.state}` : ''}
                                     </option>
                                 ))}
@@ -80,8 +86,10 @@ export default function MapDemo({ cameroon, nigeria }) {
                     {isNigeria ? (
                         <p className="text-sm text-gray-700">
                             <strong>Real geography.</strong> Each pin is a representative point within a Northern Nigeria LGA.
-                            Simulated inputs are shown in the Cameroon alert walkthrough.{' '}
+                            The alert walkthrough uses simulated cholera inputs.{' '}
                             <a className="font-medium text-blue-700 underline" href={nigeria.source.url}>{nigeria.source.name}</a>
+                            {' · '}{nigeria.source.credit}
+                            {!locations.length && ' Seed the demo database to load the Nigerian LGAs.'}
                         </p>
                     ) : (
                         <p className="text-sm text-gray-700">
@@ -100,13 +108,14 @@ export default function MapDemo({ cameroon, nigeria }) {
                             <MapView locations={locations} selected={selected} />
                             {locations.map(location => (
                                 <CircleMarker
-                                    key={location.code}
+                                    key={location.id}
+                                    className={`pilot-map-location pilot-map-location-${location.id}`}
                                     center={[location.lat, location.lng]}
                                     radius={selected === location ? 10 : 7}
                                     pathOptions={{ color: '#1d4ed8', fillColor: '#60a5fa', fillOpacity: 0.8 }}
-                                    eventHandlers={{ click: () => setCode(location.code) }}
+                                    eventHandlers={{ click: () => setLocationId(location.id) }}
                                 >
-                                    <Tooltip>{location.name}</Tooltip>
+                                    <Tooltip>{location.name}{isNigeria && ` · ${location.state} State`}</Tooltip>
                                 </CircleMarker>
                             ))}
                         </MapContainer>
@@ -115,7 +124,7 @@ export default function MapDemo({ cameroon, nigeria }) {
                     <p aria-live="polite" className="min-h-5 text-sm text-gray-700">
                         {selected && (
                             <>
-                                <strong>{selected.name}{selected.state ? `, ${selected.state}` : ''}</strong>
+                                <strong>{selected.name}{selected.state && (isNigeria ? ` · ${selected.state} State` : `, ${selected.state}`)}</strong>
                                 {' · '}{selected.lat.toFixed(6)}° N, {selected.lng.toFixed(6)}° E
                             </>
                         )}

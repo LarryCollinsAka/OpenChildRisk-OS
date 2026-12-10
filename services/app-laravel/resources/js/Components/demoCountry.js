@@ -1,5 +1,6 @@
-export function countryQuery(country) {
-    return country === 'nigeria' ? '?country=nigeria' : '';
+export function countryQuery(country, districtId) {
+    if (country !== 'nigeria') return '';
+    return '?country=nigeria' + (districtId ? `&district_id=${encodeURIComponent(districtId)}` : '');
 }
 
 export function groupByState(locations) {

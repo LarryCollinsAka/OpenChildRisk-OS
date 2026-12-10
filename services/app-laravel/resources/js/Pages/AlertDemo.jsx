@@ -4,12 +4,12 @@ import { countryQuery, groupByState } from '../Components/demoCountry'
 const fieldStyle = 'mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900'
 const buttonStyle = 'rounded-md bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50'
 
-function SignIn({ country }) {
+function SignIn({ country, preselectedDistrictId }) {
     const form = useForm({ email: '', password: '' })
 
     function submit(event) {
         event.preventDefault()
-        form.post('/alert-demo/login' + countryQuery(country), { onFinish: () => form.reset('password') })
+        form.post('/alert-demo/login' + countryQuery(country, preselectedDistrictId), { onFinish: () => form.reset('password') })
     }
 
     return (
@@ -35,9 +35,9 @@ function SignIn({ country }) {
     )
 }
 
-function DemoScenario({ districts, scenario, country }) {
+function DemoScenario({ districts, scenario, country, preselectedDistrictId }) {
     const nigeria = country === 'nigeria'
-    const form = useForm({ district_id: '' })
+    const form = useForm({ district_id: preselectedDistrictId ?? '' })
     const inputs = [
         ['Rainfall', `${scenario.rainfall_mm} mm`],
         ['Temperature', `${scenario.temperature} °C`],
@@ -147,7 +147,7 @@ function SavedAlerts({ alerts, selected, country }) {
     )
 }
 
-export default function AlertDemo({ country = 'cameroon', operator, districts = [], scenario, savedAlerts = [], alert }) {
+export default function AlertDemo({ country = 'cameroon', operator, districts = [], scenario, savedAlerts = [], alert, preselectedDistrictId }) {
     return (
         <main className="min-h-screen bg-gray-50 px-4 py-8 text-gray-900 sm:px-8">
             <Head title="Alert demo" />
@@ -166,10 +166,11 @@ export default function AlertDemo({ country = 'cameroon', operator, districts = 
                 <h1 className="mb-6 text-3xl font-bold tracking-tight">Alert demo · {country === 'nigeria' ? 'Nigeria' : 'Cameroon'}</h1>
                 {operator ? (
                     <div className="grid items-start gap-6 md:grid-cols-2">
-                        <DemoScenario country={country} districts={districts} scenario={scenario} />
+                        <DemoScenario key={countryQuery(country, preselectedDistrictId)} country={country} districts={districts}
+                            scenario={scenario} preselectedDistrictId={preselectedDistrictId} />
                         <SavedAlerts country={country} alerts={savedAlerts} selected={alert} />
                     </div>
-                ) : <SignIn country={country} />}
+                ) : <SignIn country={country} preselectedDistrictId={preselectedDistrictId} />}
             </div>
         </main>
     )

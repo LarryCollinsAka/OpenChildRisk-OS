@@ -8,6 +8,7 @@ use App\Models\RiskScore;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 
 class AlertDemoLocations
@@ -25,6 +26,25 @@ class AlertDemoLocations
         return collect(config('map-demo.nigeria.locations'))
             ->keyBy(fn (array $location) => 'NG-GRID3-'.$location['code'])
             ->all();
+    }
+
+    public static function nigeriaMapLocations(): Collection
+    {
+        $districts = self::districts('nigeria')->get()->keyBy('code');
+
+        return collect(self::nigeriaFixtures())->map(function (array $fixture, string $code) use ($districts) {
+            $district = $districts->get($code);
+
+            return $district ? [
+                'id' => $district->id,
+                'name' => $fixture['name'],
+                'state' => $fixture['state'],
+                'lat' => $district->centroid_lat,
+                'lng' => $district->centroid_lng,
+                'risk' => $fixture['risk'],
+                'factors' => $fixture['factors'] ?? 'Demo score; contributing factors not recorded.',
+            ] : null;
+        })->filter()->values();
     }
 
     public static function districts(string $country): Builder

@@ -307,7 +307,27 @@ class AlertSecurityTest extends TestCase
 
         $operator = $this->createDemoOperator('nigeria-operator@example.test');
         $otherOperator = $this->createDemoOperator('other-nigeria-operator@example.test');
-        $this->actingAs($operator, 'web');
+        $jere = $pilot->firstWhere('name', 'Jere');
+        $handoff = '?country=nigeria&district_id='.$jere->id;
+
+        $this->app['auth']->forgetGuards();
+        $this->get('/alert-demo'.$handoff)->assertInertia(fn (Assert $page) => $page
+            ->where('country', 'nigeria')->where('preselectedDistrictId', $jere->id)->missing('operator'));
+        $this->post('/alert-demo/login'.$handoff, [
+            'email' => $operator->email,
+            'password' => 'test-password',
+        ])->assertRedirect('/alert-demo'.$handoff);
+        $this->assertAuthenticatedAs($operator, 'web');
+        $this->get('/alert-demo'.$handoff)->assertInertia(fn (Assert $page) => $page
+            ->where('operator', $operator->name)->where('preselectedDistrictId', $jere->id)->has('savedAlerts', 0));
+        foreach ([
+            '?country=nigeria',
+            '?country=nigeria&district_id=invalid',
+            '?country=nigeria&district_id='.$cameroonDistrict,
+            '?country=cameroon&district_id='.$jere->id,
+        ] as $query) {
+            $this->get('/alert-demo'.$query)->assertInertia(fn (Assert $page) => $page->where('preselectedDistrictId', null));
+        }
 
         $this->postJson($url, ['district_id' => $cameroonDistrict])->assertUnprocessable()
             ->assertJsonValidationErrors('district_id');
@@ -320,6 +340,20 @@ class AlertSecurityTest extends TestCase
 
         $dashboard = $this->get('/?country=nigeria')->assertOk()->viewData('page')['props'];
         $selector = $this->get('/alert-demo?country=nigeria')->assertOk()->viewData('page')['props'];
+        $pilotMap = $this->get('/map-demo')->assertOk()->viewData('page')['props']['nigeria'];
+        $sharedFields = ['id' => true, 'name' => true, 'state' => true, 'lat' => true, 'lng' => true];
+        $expected = collect($dashboard['mapDistricts'])->keyBy('id')->map(fn (array $location) =>
+            array_intersect_key($location, $sharedFields))->sortKeys()->all();
+        $actual = collect($pilotMap['locations'])->keyBy('id')->map(fn (array $location) =>
+            array_intersect_key($location, $sharedFields))->sortKeys()->all();
+        $this->assertSame($expected, $actual);
+        $this->assertSame($dashboard['boundarySource'], $pilotMap['source']);
+        $this->assertSame([
+            'Borno' => ['Jere', 'Maiduguri', 'Monguno'],
+            'Jigawa' => ['Birniwa', 'Guri', 'Jahun', 'Ringim'],
+            'Kaduna' => ['Chikun', 'Igabi', 'Kaduna North', 'Kaduna South'],
+            'Kano' => ['Dala', 'Fagge', 'Kano Municipal'],
+        ], collect($pilotMap['locations'])->groupBy('state')->map(fn ($group) => $group->pluck('name')->all())->all());
         $this->assertEqualsCanonicalizing($pilot->pluck('id')->all(), array_column($dashboard['mapDistricts'], 'id'));
         $this->assertEqualsCanonicalizing($pilot->pluck('id')->all(), array_column($selector['districts'], 'id'));
         $this->assertSame([], $dashboard['recentActivity']);
@@ -361,7 +395,6 @@ class AlertSecurityTest extends TestCase
             ->has('districts', 1)
             ->where('districts.0.id', $cameroonDistrict)
             ->has('savedAlerts', 0));
-        $jere = $pilot->firstWhere('name', 'Jere');
         $jereAlert = Alert::where('district_id', $jere->id)->sole();
         $this->travelTo(now()->startOfDay()->addHours(12));
         $recordedAt = now()->subHour();

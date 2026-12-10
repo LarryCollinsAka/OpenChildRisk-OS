@@ -97,23 +97,10 @@ class DashboardController extends Controller
 
     private function nigeria(Request $request)
     {
-        $fixtures = AlertDemoLocations::nigeriaFixtures();
-        $districts = AlertDemoLocations::districts('nigeria')->get()->keyBy('code');
-        $locations = collect($fixtures)->map(function (array $fixture, string $code) use ($districts) {
-            $district = $districts->get($code);
-
-            return $district ? [
-                'id' => $district->id,
-                'name' => $fixture['name'],
-                'state' => $fixture['state'],
-                'lat' => $district->centroid_lat,
-                'lng' => $district->centroid_lng,
-                'risk' => $fixture['risk'],
-                'status' => self::riskStatus($fixture['risk']),
-                'population' => null,
-                'factors' => $fixture['factors'] ?? 'Demo score; contributing factors not recorded.',
-            ] : null;
-        })->filter()->values();
+        $locations = AlertDemoLocations::nigeriaMapLocations()->map(fn (array $location) => $location + [
+            'status' => self::riskStatus($location['risk']),
+            'population' => null,
+        ]);
 
         $operator = $request->user('web');
         $alerts = $operator?->active && $operator->canCreateAlerts()

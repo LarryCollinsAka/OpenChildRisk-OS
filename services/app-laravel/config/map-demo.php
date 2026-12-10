@@ -8,7 +8,6 @@ return [
             'credit_year' => 2020,
             'url' => 'https://services3.arcgis.com/BU6Aadhn6tbBEdyk/ArcGIS/rest/services/NGA_LGA_Boundaries_2/FeatureServer/0',
         ],
-        'original_sample_codes' => ['19009', '20043', '124'],
         // WGS84 points verified inside the matching GRID3 polygons. Flood scores are fixed demo fixtures.
         'locations' => [
             ['code' => '19009', 'name' => 'Kaduna North', 'state' => 'Kaduna', 'lat' => 10.553996, 'lng' => 7.453010, 'risk' => 7.2],

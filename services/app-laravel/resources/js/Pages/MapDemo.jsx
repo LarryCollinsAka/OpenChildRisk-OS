@@ -100,7 +100,7 @@ export default function MapDemo({ cameroon, nigeria }) {
                     )}
 
                     <div className="relative isolate h-[min(56vh,34rem)] min-h-72 overflow-hidden rounded-md border border-gray-200">
-                        <MapContainer center={[10.5, 14.5]} zoom={6} className="h-full w-full">
+                        <MapContainer center={[10.5, 14.5]} zoom={6} zoomAnimation={false} className="h-full w-full">
                             <TileLayer
                                 attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
                                 url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"

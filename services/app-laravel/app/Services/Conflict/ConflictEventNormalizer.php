@@ -111,6 +111,8 @@ class ConflictEventNormalizer
                 throw new \Exception("Unknown provider: {$provider}");
         }
 
+        $normalized['district_id'] = $this->districtForEvent($rawEvent, $country)?->id;
+
         // Add confidence scores
         $normalized['source_confidence'] = $this->providerSource->getCompositeConfidence();
 
@@ -154,12 +156,6 @@ class ConflictEventNormalizer
             throw new \Exception("Canonical category not found: {$canonicalCategory}");
         }
 
-        // Find district by coordinates
-        $district = $this->findDistrictByCoordinates(
-            (float) $event['latitude'],
-            (float) $event['longitude']
-        );
-
         // Calculate severity
         $severity = $this->calculateSeverity(
             $canonicalCategory,
@@ -171,7 +167,6 @@ class ConflictEventNormalizer
             'external_id' => $event['event_id_cnty'],
             'conflict_category_id' => $category->id,
             'canonical_category' => $canonicalCategory,
-            'district_id' => $district?->id,
             'event_date' => Carbon::parse($event['event_date']),
             'sub_event_type' => $event['sub_event_type'] ?? null,
             'notes' => $event['notes'] ?? null,
@@ -232,15 +227,6 @@ class ConflictEventNormalizer
             throw new \Exception("Canonical category not found: {$canonicalCategory}");
         }
 
-        // Find district by coordinates
-        $district = null;
-        if (!empty($event['latitude']) && !empty($event['longitude'])) {
-            $district = $this->findDistrictByCoordinates(
-                (float) $event['latitude'],
-                (float) $event['longitude']
-            );
-        }
-
         // ICEWS doesn't provide fatality counts in standard format
         // Use intensity as proxy (negative values indicate conflict intensity)
         $intensity = (float) ($event['intensity'] ?? 0);
@@ -257,7 +243,6 @@ class ConflictEventNormalizer
             'external_id' => $event['event_id'],
             'conflict_category_id' => $category->id,
             'canonical_category' => $canonicalCategory,
-            'district_id' => $district?->id,
             'event_date' => Carbon::parse($event['event_date']),
             'sub_event_type' => $event['event_text'] ?? null,
             'notes' => "Source: {$event['source_name']} → Target: {$event['target_name']}",
@@ -282,29 +267,38 @@ class ConflictEventNormalizer
         ];
     }
 
-    /**
-     * Find district by coordinates (Haversine)
-     */
-    protected function findDistrictByCoordinates(float $lat, float $lng): ?District
+    private function districtForEvent(array $event, Country $country): ?District
     {
-        $districts = District::selectRaw('
-            *,
-            (
-                6371 * acos(
-                    cos(radians(?)) * cos(radians(centroid_lat)) *
-                    cos(radians(centroid_lng) - radians(?)) +
-                    sin(radians(?)) * sin(radians(centroid_lat))
-                )
-            ) AS distance
-        ', [$lat, $lng, $lat])
-            ->get();
+        $reportedCountry = $event['country'] ?? null;
+        $lat = $event['latitude'] ?? null;
+        $lng = $event['longitude'] ?? null;
 
-        // Filter by distance in PHP (since HAVING doesn't work without GROUP BY in this context)
-        $filtered = $districts->filter(function ($district) {
-            return $district->distance < 50;
-        });
+        // A provider's search country does not establish the event's location.
+        if (! $country->exists || ! is_string($reportedCountry) || trim($reportedCountry) === ''
+            || ! in_array(strtoupper(trim($reportedCountry)), [strtoupper($country->name ?? ''), $country->iso3], true)
+            || ! is_numeric($lat) || ! is_numeric($lng)
+            || ! is_finite((float) $lat) || ! is_finite((float) $lng)
+            || abs((float) $lat) > 90 || abs((float) $lng) > 180) {
+            return null;
+        }
 
-        return $filtered->sortBy('distance')->first();
+        // Retain the existing spherical distance and 50 km limit.
+        $candidates = District::query()->operational()->where('country_id', $country->id)
+            ->whereNotNull('centroid_lat')->whereNotNull('centroid_lng')
+            ->selectRaw('districts.*, 6371 * acos(least(1.0, greatest(-1.0,
+                cos(radians(?)) * cos(radians(centroid_lat)) *
+                cos(radians(centroid_lng) - radians(?)) +
+                sin(radians(?)) * sin(radians(centroid_lat))
+            ))) AS distance', [(float) $lat, (float) $lng, (float) $lat])
+            ->orderBy('distance')->limit(2)->get();
+
+        $closest = $candidates->first();
+        if (! $closest || $closest->distance >= 50
+            || ($candidates->count() === 2 && $candidates[1]->distance === $closest->distance)) {
+            return null;
+        }
+
+        return $closest;
     }
 
     /**
@@ -366,15 +360,6 @@ class ConflictEventNormalizer
             throw new \Exception("Canonical category not found: {$canonicalCategory}");
         }
 
-        // Find district by coordinates if available
-        $district = null;
-        if (!empty($event['latitude']) && !empty($event['longitude'])) {
-            $district = $this->findDistrictByCoordinates(
-                (float) $event['latitude'],
-                (float) $event['longitude']
-            );
-        }
-
         // GDELT uses Goldstein scale (-10 to +10, negative = conflict)
         // Estimate fatalities from scale (rough approximation)
         $goldsteinScale = (float) ($event['goldstein_scale'] ?? 0);
@@ -391,7 +376,6 @@ class ConflictEventNormalizer
             'external_id' => $event['event_id'],
             'conflict_category_id' => $category->id,
             'canonical_category' => $canonicalCategory,
-            'district_id' => $district?->id,
             'event_date' => Carbon::parse($event['event_date']),
             'sub_event_type' => $event['event_text'] ?? null,
             'notes' => "Media source: {$event['source_name']}",

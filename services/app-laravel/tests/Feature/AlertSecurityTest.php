@@ -3,10 +3,16 @@
 namespace Tests\Feature;
 
 use App\Models\Alert;
+use App\Models\Country;
 use App\Models\District;
+use App\Models\DistrictRiskAssessment;
 use App\Models\RiskScore;
 use App\Models\User;
+use App\Services\ChirpsService;
+use App\Services\Conflict\ConflictEventNormalizer;
 use App\Services\RiskEngineService;
+use App\Services\RiskScoringService;
+use Carbon\Carbon;
 use Database\Seeders\NigeriaPilotDistrictsSeeder;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Encryption\Encrypter;
@@ -434,6 +440,139 @@ class AlertSecurityTest extends TestCase
         $this->assertDatabaseCount('alerts', 15);
     }
 
+    public function test_operational_batch_and_explicit_selectors_use_the_same_eligibility(): void
+    {
+        [$mora, $jere] = $this->preparePilot();
+        $inactive = District::create([
+            'name' => 'Inactive Cameroon', 'country_id' => $mora->country_id,
+        ]);
+        $inactive->forceFill(['active' => false])->save();
+
+        $scoring = $this->mock(RiskScoringService::class);
+        $scoring->shouldReceive('assessDistrict')->times(3)
+            ->withArgs(fn (District $district) => $district->id === $mora->id)
+            ->andReturn(new DistrictRiskAssessment(['risk_level' => 'low']));
+        $chirps = $this->mock(ChirpsService::class);
+        $chirps->shouldReceive('getRainfallForDistrict')->times(3)
+            ->withArgs(fn (District $district) => $district->id === $mora->id)
+            ->andReturn(['period' => ['start' => '2026-01-01', 'end' => '2026-01-07'],
+                'analysis' => ['total_rainfall_mm' => 0, 'max_48h_mm' => 0, 'flood_risk_level' => 'low']]);
+        $chirps->shouldReceive('shouldGenerateFloodAlert')->times(3)->andReturn(false);
+
+        foreach ([$jere, $inactive] as $district) {
+            foreach ([$district->id, $district->name] as $selector) {
+                $this->artisan('risk:assess', ['district' => $selector, '--force' => true])->assertExitCode(1);
+                $this->artisan('chirps:ingest', ['--district' => $selector])->assertExitCode(1);
+            }
+        }
+        $jere->forceFill(['active' => true])->save();
+        $this->artisan('risk:assess', ['--force' => true])->assertSuccessful();
+        $this->artisan('chirps:ingest')->assertSuccessful();
+        foreach ([$mora->id, $mora->name] as $selector) {
+            $this->artisan('risk:assess', ['district' => $selector, '--force' => true])->assertSuccessful();
+            $this->artisan('chirps:ingest', ['--district' => $selector])->assertSuccessful();
+        }
+    }
+
+    public function test_direct_operational_service_calls_reject_ineligible_districts(): void
+    {
+        [$mora, $jere] = $this->preparePilot();
+        $staleMora = clone $mora;
+        $mora->forceFill(['active' => false])->save();
+        $jere->forceFill(['active' => true])->save();
+
+        Http::preventStrayRequests();
+        Http::fake();
+        foreach ([$jere, $staleMora] as $district) {
+            foreach ([
+                fn () => (new RiskScoringService)->assessDistrict($district),
+                fn () => (new ChirpsService)->getRainfallForDistrict($district, Carbon::today(), Carbon::today()),
+            ] as $call) {
+                try {
+                    $call();
+                    $this->fail('Expected the operational eligibility guard to reject the district.');
+                } catch (\DomainException $exception) {
+                    $this->assertSame('This district is ineligible for operational processing.', $exception->getMessage());
+                }
+            }
+        }
+        Http::assertNothingSent();
+    }
+
+    public function test_conflict_assignment_requires_an_eligible_district_and_unambiguous_country_evidence(): void
+    {
+        [$mora, $jere] = $this->preparePilot();
+        // Register the two PostgreSQL scalar functions used by the distance query.
+        $pdo = DB::connection()->getPdo();
+        $pdo->sqliteCreateFunction('least', min(...), 2);
+        $pdo->sqliteCreateFunction('greatest', max(...), 2);
+        foreach (['acos' => acos(...), 'cos' => cos(...), 'radians' => deg2rad(...), 'sin' => sin(...)] as $name => $function) {
+            $pdo->sqliteCreateFunction($name, $function, 1);
+        }
+        Schema::create('conflict_provider_sources', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->string('code');
+        });
+        Schema::create('conflict_categories', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->string('code');
+        });
+        DB::table('conflict_provider_sources')->insert(['id' => (string) Str::uuid(), 'code' => 'ACLED']);
+        DB::table('conflict_categories')->insert(['id' => (string) Str::uuid(), 'code' => 'BATTLES']);
+
+        $cameroon = Country::findOrFail($mora->country_id);
+        $nigeria = Country::findOrFail($jere->country_id);
+        $mora->forceFill(['centroid_lat' => 12.03, 'centroid_lng' => 13.19])->save();
+        District::create([
+            'name' => 'Closer district in the wrong country', 'country_id' => $nigeria->id,
+            'centroid_lat' => 11.940512, 'centroid_lng' => 13.183210,
+        ]);
+        $nearby = District::create([
+            'name' => 'Closer inactive district', 'country_id' => $cameroon->id,
+            'centroid_lat' => 11.940512, 'centroid_lng' => 13.183210,
+        ]);
+        $nearby->forceFill(['active' => false])->save();
+
+        $event = [
+            'event_id_cnty' => 'test-1', 'event_type' => 'Battles', 'event_date' => '2026-01-01',
+            'latitude' => 11.940512, 'longitude' => 13.183210,
+        ];
+        $normalizer = new ConflictEventNormalizer('ACLED');
+        $this->assertSame($mora->id, $normalizer->normalize($event + ['country' => 'Cameroon'], $cameroon)['district_id']);
+        $this->assertNull($normalizer->normalize($event, $cameroon)['district_id']);
+        $this->assertNull($normalizer->normalize($event + ['country' => 'Nigeria'], $cameroon)['district_id']);
+        $this->assertNull($normalizer->normalize($event + ['country' => ['Cameroon', 'Nigeria']], $cameroon)['district_id']);
+        $jere->forceFill(['active' => true])->save();
+        $this->assertSame($mora->id, $normalizer->normalize($event + ['country' => 'CMR'], $cameroon)['district_id']);
+        $nearby->forceFill(['country_id' => $nigeria->id])->save();
+        $this->assertNotSame($jere->id, $normalizer->normalize($event + ['country' => 'Nigeria'], $nigeria)['district_id']);
+        $nearby->forceFill([
+            'country_id' => $cameroon->id, 'active' => true,
+            'centroid_lat' => $mora->centroid_lat, 'centroid_lng' => $mora->centroid_lng,
+        ])->save();
+        $this->assertNull($normalizer->normalize($event + ['country' => 'Cameroon'], $cameroon)['district_id']);
+    }
+
+    private function preparePilot(): array
+    {
+        config([
+            'app.key' => 'base64:'.base64_encode(Encrypter::generateKey(config('app.cipher'))),
+            'inertia.pages.paths' => [resource_path('js/Pages')],
+        ]);
+        $this->withoutVite();
+        $this->createAlertTables();
+        $nigeria = Country::where('iso3', 'NGA')->sole();
+        foreach (['Kaduna', 'Kano', 'Borno', 'Jigawa'] as $state) {
+            DB::table('states')->insert(['id' => (string) Str::uuid(), 'name' => $state, 'country_id' => $nigeria->id]);
+        }
+        $this->seed(NigeriaPilotDistrictsSeeder::class);
+        $mora = District::create([
+            'name' => 'Mora', 'country_id' => Country::where('iso3', 'CMR')->value('id'),
+        ]);
+
+        return [$mora, District::where('name', 'Jere')->sole()];
+    }
+
     private function createDemoOperator(string $email): User
     {
         $organizationId = (string) Str::uuid();
@@ -513,9 +652,10 @@ class AlertSecurityTest extends TestCase
         Schema::create('countries', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->string('iso3');
+            $table->string('name');
         });
-        foreach (['CMR', 'NGA'] as $iso3) {
-            DB::table('countries')->insert(['id' => Str::uuid()->toString(), 'iso3' => $iso3]);
+        foreach (['CMR' => 'Cameroon', 'NGA' => 'Nigeria'] as $iso3 => $name) {
+            DB::table('countries')->insert(['id' => Str::uuid()->toString(), 'iso3' => $iso3, 'name' => $name]);
         }
         Schema::create('states', function (Blueprint $table) {
             $table->uuid('id')->primary();

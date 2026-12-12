@@ -1,5 +1,7 @@
 # OpenChildRisk Conflict Event Ontology v1.0
 
+This is a design reference. Check [normalization](../services/app-laravel/app/Services/Conflict/ConflictEventNormalizer.php) for actual eligibility and country matching. Source confidence is not independent verification.
+
 ## Philosophy
 
 Provider-agnostic humanitarian conflict intelligence.

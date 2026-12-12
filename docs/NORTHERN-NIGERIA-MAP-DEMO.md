@@ -13,7 +13,7 @@ The First Schedule lists each LGA under the state shown. The demo points were de
 
 ## Run the walkthrough
 
-1. Set up the root environment file and application key. Use a fresh local Compose database for the seeded accounts. [README quick start](../README.md#-quick-start).
+1. Set up the root environment file and application key. Use a fresh local Compose database for the seeded accounts. [README quick start](../README.md#quick-start).
 2. Start Compose with the demo enabled, then migrate and seed the database.
 
    ```bash
@@ -24,7 +24,7 @@ The First Schedule lists each LGA under the state shown. The demo points were de
 
 3. Open the dashboard and choose **Open pilot map demo**. Select **Nigeria** to fit the map to all 14 LGAs. Choose a **Pilot LGA** to center its pin and show its state and coordinates. Choose **All locations** to restore the full view.
 4. Select Jere or another LGA using the list or its marker. Check the state, GRID3 identifier and coordinates, and pan and zoom the map. Nigeria has no alert action. The map and Nigeria dashboard require `ALERT_DEMO_ENABLED=true`. With the flag unset or false both return 404, and the Cameroon dashboard remains available. The flag leaves the operational eligibility rules in force.
-5. Switch back to **Cameroon**. With `ALERT_DEMO_ENABLED=true`, choose **Run the simulated Cameroon alert**, sign in as an authorized demo operator, and generate and reopen the Mora alert. The fixed simulation produces **8.4 / 10** and **420** estimated children under five at risk in the scenario. [Cameroon alert walkthrough](../services/app-laravel/README.md#run-the-dashboard-alert-demo).
+5. Switch back to **Cameroon**. With `ALERT_DEMO_ENABLED=true`, choose **Run the simulated Cameroon alert**, sign in as an authorized demo operator, and generate and reopen the Mora alert. The fixed simulation produces **8.4 / 10** and **420** as an uncalibrated illustration. [Cameroon alert walkthrough](../services/app-laravel/README.md#run-the-dashboard-alert-demo).
 
 The automated [local production Compose check](VERIFY-PRODUCTION-COMPOSE.md) enables the demo and checks the Cameroon and Nigeria map data over HTTPS before running the existing alert workflow.
 

@@ -9,6 +9,11 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Phase 1
+
+- Integrated operational district eligibility and Nigeria geography-only enforcement (`cb31173`, `f3af974`). Upstream PR #6 includes both original commits. Four state groups share 14 GRID3 pilot locations. The demo flag gates access without enabling Nigerian operational writes.
+- Preserved Cameroon organization-scoped Mora simulations and historical records. Added eligibility, browser and HTTPS regression evidence. Documented outstanding scientific limitations and UUID token provisioning.
+
 ### Added
 
 - Dashboard alert demo with operator sign-in, risk scoring through the Python service, and saved alerts.

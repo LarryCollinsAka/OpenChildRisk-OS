@@ -40,3 +40,21 @@ If PostgreSQL is running and its network list is empty, reconnect it to the netw
 docker network connect --alias postgres --alias ocr-postgres openchildrisk-os_ocr-network ocr-postgres
 docker compose exec -T app php -r 'echo gethostbyname("postgres"), PHP_EOL;'
 ```
+
+## Interfaces and boundaries
+
+| Interface | Contract |
+| --- | --- |
+| GET `/`, GET `/up` | Dashboard and Laravel liveness. Liveness alone does not test storage or scoring. |
+| GET `/map-demo`, GET `/alert-demo/{alertId?}` | Flag-gated pilot map and Cameroon simulation. [Access matrix](NORTHERN-NIGERIA-MAP-DEMO.md). |
+| POST `/alert-demo/login`, `/alert-demo/logout`, `/alert-demo/generate` | Web sessions, CSRF protection and throttled login. Generation requires organization permission. |
+| GET `/api/user`, POST `/api/alerts/generate` | [Sanctum routes](../services/app-laravel/routes/api.php). Generation checks `create_alerts` and district eligibility. See [validation and response](../services/app-laravel/app/Http/Controllers/AlertController.php). Verify organization ownership independently for generic API writes. |
+| Internal GET `/api/v1/health`, POST `/api/v1/risk/evaluate` | [Python schemas](../services/risk-engine-python/main.py). Keep scoring private behind Laravel. |
+
+Phase 1 HTTPS checks covered anonymous rejection (401), three invalid or prohibited inputs (422) and authorized Mora creation (201). The test supplied a disposable UUID token record. The stock Sanctum model does not generate the required UUID primary key. Normal issuance and composite bearer-token handling remain unresolved.
+
+## Data and automation
+
+[Laravel migrations](../services/app-laravel/database/migrations) define the schema, including PostGIS, uuid-ossp and pg_trgm. Do not layer legacy infrastructure SQL over them. Countries and states link to districts, organization permissions scope demo operators, and scores and alerts preserve simulation history. See [source constraints](DATA-SOURCES.md).
+
+Redis queue configuration does not start a worker. Neither scheduled ingestion nor external notification delivery is part of the verified demonstration. Review authorization for authenticated conflict-provider administration separately before exposing those routes.

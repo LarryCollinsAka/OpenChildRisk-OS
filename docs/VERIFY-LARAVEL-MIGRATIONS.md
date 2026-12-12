@@ -103,7 +103,7 @@ data_sources 8
 roles 4
 permissions 27
 users 3
-districts 11
+districts 25
 district_translations 33
 COUNTS
 
@@ -140,6 +140,6 @@ PostgreSQL 16 and PostGIS 3.4 patch versions can vary. If a migration changes, r
 
 ## Demo seed results
 
-With `VERIFY_SEED=1`, all 13 seeders called by Laravel’s default `DatabaseSeeder` completed on the freshly migrated database. The table counts above come from the checked-in fixtures. The geography import produced 250 countries, 5,308 states and 154,223 cities. The Cameroon pilot produced seven Far North districts and four East districts, each with English, French and Arabic translations.
+With `VERIFY_SEED=1`, the original 13 seeders called by Laravel’s default `DatabaseSeeder` completed on the freshly migrated database. The current check expects another 14 Nigeria pilot districts, yielding 25 districts. The revised combined count awaits a fresh rehearsal. The geography import produced 250 countries, 5,308 states and 154,223 cities. The Cameroon pilot produced seven Far North districts and four East districts, each with English, French and Arabic translations.
 
 The check prints actual and expected counts and exits on the first mismatch. A successful run ends with `Laravel demo seed verification passed.` and the server stopping. Each run seeds once on a new database.

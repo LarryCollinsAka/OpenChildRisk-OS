@@ -8,7 +8,9 @@ use App\Models\PopulationGroup;
 use App\Models\DataSource;
 use App\Models\RiskScore;
 use App\Services\AlertDemoLocations;
+use App\Services\NigeriaPilotLocations;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
 class DashboardController extends Controller
@@ -22,16 +24,18 @@ class DashboardController extends Controller
 
     public function index(Request $request)
     {
-        $country = AlertDemoLocations::country($request);
+        $country = $request->validate(['country' => ['sometimes', 'required', Rule::in(['cameroon', 'nigeria'])]])['country']
+            ?? 'cameroon';
 
         if ($country === 'nigeria') {
             abort_unless(config('alert-demo.enabled'), 404);
 
-            return $this->nigeria($request);
+            return $this->nigeria();
         }
 
         // Latest risk score per district (one query, no N+1)
         $latestScores = RiskScore::select('district_id', 'score', 'risk_level', 'reason')
+            ->whereIn('district_id', AlertDemoLocations::districts()->select('id'))
             ->whereIn('id', function ($sub) {
                 $sub->select('id')
                     ->from('risk_scores as rs2')
@@ -51,7 +55,7 @@ class DashboardController extends Controller
             ->get()
             ->keyBy('district_id');
 
-        $districts = AlertDemoLocations::districts($country)
+        $districts = AlertDemoLocations::districts()
             ->select('id', 'name', 'code', 'centroid_lat', 'centroid_lng', 'population')
             ->get()
             ->map(function ($district) use ($latestScores) {
@@ -80,7 +84,7 @@ class DashboardController extends Controller
             'total_population_groups'=> PopulationGroup::where('active', true)->count(),
             'total_data_sources'     => DataSource::where('active', true)->count(),
             'total_alerts'           => Alert::where('status', 'pending')
-                ->whereIn('district_id', AlertDemoLocations::districts($country)->select('id'))
+                ->whereIn('district_id', AlertDemoLocations::districts()->select('id'))
                 ->whereDoesntHave('riskScore', fn ($query) => $query
                     ->where('calculation_source', RiskScore::DEMO_SOURCE))
                 ->count(),
@@ -95,43 +99,18 @@ class DashboardController extends Controller
         ]);
     }
 
-    private function nigeria(Request $request)
+    private function nigeria()
     {
-        $locations = AlertDemoLocations::nigeriaMapLocations()->map(fn (array $location) => $location + [
-            'status' => self::riskStatus($location['risk']),
-            'population' => null,
-        ]);
-
-        $operator = $request->user('web');
-        $alerts = $operator?->active && $operator->canCreateAlerts()
-            ? AlertDemoLocations::alerts('nigeria', $operator)
-            : null;
-
-        $savedAlerts = $alerts?->with(['district.state', 'riskScore'])->latest()->orderByDesc('id')
-            ->limit(10)->get() ?? collect();
-        $now = now();
-        $today = $now->copy()->startOfDay();
+        $locations = NigeriaPilotLocations::geography();
 
         return Inertia::render('Dashboard', [
             'country' => 'nigeria',
-            'riskBands' => self::RISK_BANDS,
-            'alertDemoEnabled' => true,
             'mapDistricts' => $locations,
             'boundarySource' => config('map-demo.nigeria.source'),
             'stats' => [
                 'total_districts' => $locations->count(),
                 'total_states' => $locations->pluck('state')->unique()->count(),
-                'total_alerts' => $alerts?->count(),
             ],
-            'savedAlerts' => $savedAlerts->map(AlertDemoLocations::alertDetails(...)),
-            'recentActivity' => $savedAlerts->filter(fn (Alert $alert) => $alert->created_at?->between($today, $now))
-                ->map(fn (Alert $alert) => [
-                    'id' => $alert->id,
-                    'location' => $alert->district->name,
-                    'state' => $alert->district->state?->name,
-                    'recordedAt' => $alert->created_at->toISOString(),
-                ])->values(),
-            'latestAlertAt' => $savedAlerts->first()?->created_at?->toISOString(),
         ]);
     }
 

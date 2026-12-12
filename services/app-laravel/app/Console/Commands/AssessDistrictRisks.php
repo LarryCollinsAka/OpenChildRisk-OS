@@ -6,6 +6,7 @@ use Illuminate\Console\Command;
 use App\Services\RiskScoringService;
 use App\Models\District;
 use Carbon\Carbon;
+use Illuminate\Support\Str;
 
 class AssessDistrictRisks extends Command
 {
@@ -36,10 +37,12 @@ class AssessDistrictRisks extends Command
         // Get districts to assess
         $districtInput = $this->argument('district');
         
+        $eligible = District::query()->operational();
+
         if ($districtInput) {
-            $district = is_numeric($districtInput)
-                ? District::find($districtInput)
-                : District::where('name', 'like', "%{$districtInput}%")->first();
+            $district = Str::isUuid($districtInput)
+                ? $eligible->find($districtInput)
+                : $eligible->where('name', 'like', "%{$districtInput}%")->first();
 
             if (!$district) {
                 $this->error("❌ District not found: {$districtInput}");
@@ -48,7 +51,7 @@ class AssessDistrictRisks extends Command
 
             $districts = collect([$district]);
         } else {
-            $districts = District::all();
+            $districts = $eligible->get();
             $this->info("📍 Assessing all districts ({$districts->count()} total)");
             $this->newLine();
         }
@@ -127,6 +130,7 @@ class AssessDistrictRisks extends Command
             $this->warn('⚠️  CRITICAL DISTRICTS REQUIRING IMMEDIATE ATTENTION:');
             
             $critical = \App\Models\DistrictRiskAssessment::with('district')
+                ->whereIn('district_id', District::query()->operational()->select('id'))
                 ->where('assessment_date', $assessmentDate)
                 ->where('risk_level', 'critical')
                 ->get();

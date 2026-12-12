@@ -52,8 +52,11 @@ class ChirpsService
     /**
      * Fetch rainfall and store in database
      */
-    public function getRainfallForDistrict($district, Carbon $startDate, Carbon $endDate, bool $storeData = true): array
+    public function getRainfallForDistrict(District $district, Carbon $startDate, Carbon $endDate, bool $storeData = true): array
     {
+        $district = District::query()->operational()->find($district->getKey())
+            ?? throw new \DomainException('This district is ineligible for operational processing.');
+
         if (!$this->useRealApi) {
             throw new \Exception("CHIRPS API is disabled. Set CHIRPS_API_ENABLED=true in .env");
         }

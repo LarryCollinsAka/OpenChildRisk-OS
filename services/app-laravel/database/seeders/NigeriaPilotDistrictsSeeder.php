@@ -5,7 +5,7 @@ namespace Database\Seeders;
 use App\Models\Country;
 use App\Models\District;
 use App\Models\State;
-use App\Services\AlertDemoLocations;
+use App\Services\NigeriaPilotLocations;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Ramsey\Uuid\Uuid;
@@ -18,7 +18,7 @@ class NigeriaPilotDistrictsSeeder extends Seeder
         $states = State::query()->where('country_id', $country->id)->pluck('id', 'name');
 
         DB::transaction(function () use ($country, $states) {
-            foreach (AlertDemoLocations::nigeriaFixtures() as $code => $location) {
+            foreach (NigeriaPilotLocations::configured() as $code => $location) {
                 $stateId = $states->get($location['state'])
                     ?? throw new \RuntimeException('Missing Nigerian state: '.$location['state']);
                 $district = District::firstOrNew(['code' => $code]);

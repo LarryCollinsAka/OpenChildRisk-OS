@@ -2,7 +2,7 @@
 
 | Compose service | Role |
 | --- | --- |
-| `nginx` | Routes browser and API traffic to Laravel. The development configuration also proxies `/risk-engine/` to Python. |
+| `nginx` | Routes browser and API traffic to Laravel. The development configuration also exposes the Python health endpoint at `/risk-engine/api/v1/health`. |
 | `app` | Runs the Laravel API and React/Inertia dashboard. Calls the Python scoring API and saves alerts and risk scores together in PostgreSQL. |
 | `risk-engine` | Runs the FastAPI scoring service. Laravel reaches it at `http://risk-engine:8001` inside Compose. |
 | `postgres` | Stores application data in PostgreSQL 16 with PostGIS 3.4. The `postgres_data` volume persists across app container replacement. |

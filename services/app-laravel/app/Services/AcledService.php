@@ -284,26 +284,6 @@ class AcledService
     }
 
     /**
-     * Find district by coordinates (Haversine distance)
-     */
-    protected function findDistrictByCoordinates(float $lat, float $lng): ?\App\Models\District
-    {
-        return \App\Models\District::selectRaw('
-                *,
-                (
-                    6371 * acos(
-                        cos(radians(?)) * cos(radians(centroid_lat)) *
-                        cos(radians(centroid_lng) - radians(?)) +
-                        sin(radians(?)) * sin(radians(centroid_lat))
-                    )
-                ) AS distance
-            ', [$lat, $lng, $lat])
-            ->having('distance', '<', 50) // Within 50km
-            ->orderBy('distance')
-            ->first();
-    }
-
-    /**
      * Calculate severity score
      */
     protected function calculateSeverityScore(array $acledEvent, ConflictCategory $category): float

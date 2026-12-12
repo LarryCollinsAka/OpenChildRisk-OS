@@ -2,7 +2,7 @@ import { Link } from '@inertiajs/react'
 import { useEffect, useState } from 'react'
 import { CircleMarker, MapContainer, TileLayer, Tooltip, useMap } from 'react-leaflet'
 import 'leaflet/dist/leaflet.css'
-import { countryQuery, groupByState } from '../Components/demoCountry'
+import { groupByState } from '../Components/demoCountry'
 
 function MapView({ locations, selected }) {
     const map = useMap()
@@ -22,8 +22,8 @@ function MapView({ locations, selected }) {
     return null
 }
 
-export default function MapDemo({ cameroon, nigeria }) {
-    const [country, setCountry] = useState('CMR')
+export default function MapDemo({ cameroon, nigeria, initialCountry }) {
+    const [country, setCountry] = useState(initialCountry)
     const [locationId, setLocationId] = useState('')
     const isNigeria = country === 'NGA'
     const locations = isNigeria ? nigeria.locations : cameroon
@@ -37,10 +37,12 @@ export default function MapDemo({ cameroon, nigeria }) {
                         <Link href="/" className="text-sm font-medium text-blue-700 hover:underline">Dashboard</Link>
                         <h1 className="mt-1 text-2xl font-semibold text-gray-900">Pilot map demo</h1>
                     </div>
-                    <Link href={'/alert-demo' + countryQuery(isNigeria ? 'nigeria' : 'cameroon', selected?.id)}
-                        className="rounded-md bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800">
-                        {isNigeria ? 'Run the simulated Nigeria alert' : 'Run the simulated Cameroon alert'}
-                    </Link>
+                    {!isNigeria && (
+                        <Link href="/alert-demo"
+                            className="rounded-md bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800">
+                            Run the simulated Cameroon alert
+                        </Link>
+                    )}
                 </header>
 
                 <section className="space-y-4 rounded-lg border border-gray-200 bg-white p-4 sm:p-5">
@@ -86,7 +88,7 @@ export default function MapDemo({ cameroon, nigeria }) {
                     {isNigeria ? (
                         <p className="text-sm text-gray-700">
                             <strong>Real geography.</strong> Each pin is a representative point within a Northern Nigeria LGA.
-                            The alert walkthrough uses simulated cholera inputs.{' '}
+                            Risk assessment and alerts are pending local validation.{' '}
                             <a className="font-medium text-blue-700 underline" href={nigeria.source.url}>{nigeria.source.name}</a>
                             {' · '}{nigeria.source.credit}
                             {!locations.length && ' Seed the demo database to load the Nigerian LGAs.'}
@@ -125,6 +127,7 @@ export default function MapDemo({ cameroon, nigeria }) {
                         {selected && (
                             <>
                                 <strong>{selected.name}{selected.state && (isNigeria ? ` · ${selected.state} State` : `, ${selected.state}`)}</strong>
+                                {isNigeria && ` · GRID3 ${selected.grid3Code}`}
                                 {' · '}{selected.lat.toFixed(6)}° N, {selected.lng.toFixed(6)}° E
                             </>
                         )}

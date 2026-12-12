@@ -55,6 +55,9 @@ class RiskScoringService
         int $daysAnalyzed = 30
     ): DistrictRiskAssessment {
 
+        $district = District::query()->operational()->find($district->getKey())
+            ?? throw new \DomainException('This district is ineligible for operational processing.');
+
         $assessmentDate = $assessmentDate ?? Carbon::today();
 
         Log::info("Calculating risk assessment for {$district->name}", [
@@ -306,6 +309,7 @@ class RiskScoringService
 
         // Get recent conflict events
         $recentEvents = ConflictEvent::where('district_id', $district->id)
+            ->where('country_id', $district->country_id)
             ->whereBetween('event_date', [$startDate, $date])
             ->where('status', 'active')
             ->get();

@@ -3,10 +3,16 @@
 namespace Tests\Feature;
 
 use App\Models\Alert;
+use App\Models\Country;
+use App\Models\DistrictRiskAssessment;
 use App\Models\District;
 use App\Models\RiskScore;
 use App\Models\User;
+use App\Services\ChirpsService;
+use App\Services\Conflict\ConflictEventNormalizer;
 use App\Services\RiskEngineService;
+use App\Services\RiskScoringService;
+use Carbon\Carbon;
 use Database\Seeders\NigeriaPilotDistrictsSeeder;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Encryption\Encrypter;
@@ -227,6 +233,10 @@ class AlertSecurityTest extends TestCase
             ]);
 
         $this->postJson('/alert-demo/generate', ['district_id' => $districtId])->assertUnauthorized();
+        $this->actingAs(new User(['active' => true]), 'web');
+        $this->get('/alert-demo')->assertForbidden();
+        $this->postJson('/alert-demo/generate', ['district_id' => $districtId])->assertForbidden();
+        $this->app['auth']->forgetGuards();
         $this->post('/alert-demo/login', ['email' => $operator->email, 'password' => 'test-password'])
             ->assertRedirect('/alert-demo');
         $this->assertAuthenticatedAs($operator, 'web');
@@ -252,6 +262,7 @@ class AlertSecurityTest extends TestCase
         $this->get($url)->assertInertia(fn (Assert $page) => $page
             ->component('AlertDemo')
             ->where('alert.score', 8.4)
+            ->where('alert.children', 420)
             ->where('alert.reason', 'Heavy rainfall and low sanitation coverage.')
             ->where('savedAlerts.0.id', $alert->id)
         );
@@ -263,175 +274,252 @@ class AlertSecurityTest extends TestCase
         );
     }
 
-    public function test_nigeria_demo_locations_share_ids_and_can_all_save_country_scoped_alerts(): void
+    public function test_nigeria_geography_is_available_without_any_risk_or_alert_props(): void
     {
-        config([
-            'app.key' => 'base64:'.base64_encode(Encrypter::generateKey(config('app.cipher'))),
-            'inertia.pages.paths' => [resource_path('js/Pages')],
-            'alert-demo.enabled' => true,
-        ]);
-        $this->withoutVite();
-        $this->createAlertTables();
-
+        $this->preparePilot();
         $nigeria = DB::table('countries')->where('iso3', 'NGA')->value('id');
-        $expectedStates = ['Kaduna' => 4, 'Kano' => 3, 'Borno' => 3, 'Jigawa' => 4];
-        foreach (array_keys($expectedStates) as $state) {
-            DB::table('states')->insert(['id' => Str::uuid()->toString(), 'name' => $state, 'country_id' => $nigeria]);
-        }
+        $pilot = District::where('country_id', $nigeria)->with('state')->get()->keyBy('id');
         $this->seed(NigeriaPilotDistrictsSeeder::class);
-        $pilot = District::where('country_id', $nigeria)->with('state')->get();
-        $this->assertCount(14, $pilot->pluck('id')->unique());
-        $this->assertSame($expectedStates, $pilot->countBy('state.name')->all());
-        $this->seed(NigeriaPilotDistrictsSeeder::class);
-        $this->assertEqualsCanonicalizing($pilot->pluck('id')->all(), District::where('country_id', $nigeria)->pluck('id')->all());
+        $this->assertEqualsCanonicalizing($pilot->keys()->all(), District::where('country_id', $nigeria)->pluck('id')->all());
 
-        $cameroonDistrict = Str::uuid()->toString();
-        DB::table('districts')->insert([
-            'id' => $cameroonDistrict,
-            'name' => 'Mora',
-            'country_id' => DB::table('countries')->where('iso3', 'CMR')->value('id'),
-        ]);
-        DB::table('hazard_types')->insert([
-            'id' => Str::uuid()->toString(),
-            'name' => 'Cholera',
-            'code' => 'cholera',
-            'category' => 'disease',
-        ]);
-
-        $engine = $this->mock(RiskEngineService::class);
-        $url = '/alert-demo/generate?country=nigeria';
-        $this->postJson($url, ['district_id' => $pilot->first()->id])->assertUnauthorized();
-
-        $this->actingAs(new User(['active' => true]), 'web')
-            ->postJson($url, ['district_id' => $pilot->first()->id])->assertForbidden();
-
-        $operator = $this->createDemoOperator('nigeria-operator@example.test');
-        $otherOperator = $this->createDemoOperator('other-nigeria-operator@example.test');
-        $jere = $pilot->firstWhere('name', 'Jere');
-        $handoff = '?country=nigeria&district_id='.$jere->id;
-
-        $this->app['auth']->forgetGuards();
-        $this->get('/alert-demo'.$handoff)->assertInertia(fn (Assert $page) => $page
-            ->where('country', 'nigeria')->where('preselectedDistrictId', $jere->id)->missing('operator'));
-        $this->post('/alert-demo/login'.$handoff, [
-            'email' => $operator->email,
-            'password' => 'test-password',
-        ])->assertRedirect('/alert-demo'.$handoff);
-        $this->assertAuthenticatedAs($operator, 'web');
-        $this->get('/alert-demo'.$handoff)->assertInertia(fn (Assert $page) => $page
-            ->where('operator', $operator->name)->where('preselectedDistrictId', $jere->id)->has('savedAlerts', 0));
         foreach ([
-            '?country=nigeria',
-            '?country=nigeria&district_id=invalid',
-            '?country=nigeria&district_id='.$cameroonDistrict,
-            '?country=cameroon&district_id='.$jere->id,
-        ] as $query) {
-            $this->get('/alert-demo'.$query)->assertInertia(fn (Assert $page) => $page->where('preselectedDistrictId', null));
+            '2026_05_07_182121_create_data_sources_table.php',
+            '2026_05_11_002613_create_population_groups_table.php',
+            '2026_05_11_003653_create_indicators_table.php',
+        ] as $migration) {
+            (require database_path("migrations/{$migration}"))->up();
         }
 
-        $this->postJson($url, ['district_id' => $cameroonDistrict])->assertUnprocessable()
-            ->assertJsonValidationErrors('district_id');
-        $this->postJson('/alert-demo/generate?country=cameroon', ['district_id' => $pilot->first()->id])
-            ->assertUnprocessable()->assertJsonValidationErrors('district_id');
-        $this->postJson('/alert-demo/generate?country=invalid', ['district_id' => $pilot->first()->id])
-            ->assertUnprocessable()->assertJsonValidationErrors('country');
-        $this->assertDatabaseCount('risk_scores', 0);
-        $this->assertDatabaseCount('alerts', 0);
+        config(['alert-demo.enabled' => false]);
+        foreach (['/?country=nigeria', '/map-demo', '/map-demo?country=nigeria', '/alert-demo'] as $path) {
+            $this->get($path)->assertNotFound();
+        }
+        $this->get('/')->assertOk();
 
-        $dashboard = $this->get('/?country=nigeria')->assertOk()->viewData('page')['props'];
-        $selector = $this->get('/alert-demo?country=nigeria')->assertOk()->viewData('page')['props'];
-        $pilotMap = $this->get('/map-demo')->assertOk()->viewData('page')['props']['nigeria'];
-        $sharedFields = ['id' => true, 'name' => true, 'state' => true, 'lat' => true, 'lng' => true];
-        $expected = collect($dashboard['mapDistricts'])->keyBy('id')->map(fn (array $location) =>
-            array_intersect_key($location, $sharedFields))->sortKeys()->all();
-        $actual = collect($pilotMap['locations'])->keyBy('id')->map(fn (array $location) =>
-            array_intersect_key($location, $sharedFields))->sortKeys()->all();
-        $this->assertSame($expected, $actual);
-        $this->assertSame($dashboard['boundarySource'], $pilotMap['source']);
+        config(['alert-demo.enabled' => true]);
+        $this->get('/')->assertOk();
+        $this->get('/alert-demo')->assertOk();
+        $this->get('/alert-demo?country=nigeria')->assertNotFound();
+        $this->get('/map-demo?country=nigeria', ['X-Inertia' => 'true'])
+            ->assertOk()->assertJsonPath('props.initialCountry', 'NGA');
+        $dashboard = $this->get('/?country=nigeria', ['X-Inertia' => 'true'])->assertOk()->json('props');
+        $map = $this->get('/map-demo', ['X-Inertia' => 'true'])->assertOk()->json('props.nigeria');
+        $this->assertSame($dashboard['mapDistricts'], $map['locations']);
+        $this->assertSame($dashboard['boundarySource'], $map['source']);
+        $this->assertSame(2020, $map['source']['credit_year']);
+        $this->assertEqualsCanonicalizing($pilot->keys()->all(), array_column($map['locations'], 'id'));
+        $this->assertSame(['total_districts' => 14, 'total_states' => 4], $dashboard['stats']);
+        $this->assertEqualsCanonicalizing(
+            ['errors', 'country', 'mapDistricts', 'boundarySource', 'stats'],
+            array_keys($dashboard),
+        );
         $this->assertSame([
             'Borno' => ['Jere', 'Maiduguri', 'Monguno'],
             'Jigawa' => ['Birniwa', 'Guri', 'Jahun', 'Ringim'],
             'Kaduna' => ['Chikun', 'Igabi', 'Kaduna North', 'Kaduna South'],
             'Kano' => ['Dala', 'Fagge', 'Kano Municipal'],
-        ], collect($pilotMap['locations'])->groupBy('state')->map(fn ($group) => $group->pluck('name')->all())->all());
-        $this->assertEqualsCanonicalizing($pilot->pluck('id')->all(), array_column($dashboard['mapDistricts'], 'id'));
-        $this->assertEqualsCanonicalizing($pilot->pluck('id')->all(), array_column($selector['districts'], 'id'));
-        $this->assertSame([], $dashboard['recentActivity']);
-        $this->assertNull($dashboard['latestAlertAt']);
-        $this->assertSame(2020, $dashboard['boundarySource']['credit_year']);
-        foreach ($dashboard['mapDistricts'] as $location) {
-            $status = collect($dashboard['riskBands'])->first(fn (array $band) => $location['risk'] >= $band['minimum'])['status'];
-            $this->assertSame($status, $location['status']);
-            $this->assertSame('Demo score; contributing factors not recorded.', $location['factors']);
-            $this->assertNull($location['population']);
+        ], collect($map['locations'])->groupBy('state')->map(fn ($group) => $group->pluck('name')->all())->all());
+        foreach ($map['locations'] as $location) {
+            $district = $pilot[$location['id']];
+            $this->assertSame(['id', 'grid3Code', 'name', 'state', 'lat', 'lng'], array_keys($location));
+            $this->assertSame('GRID3', $district->external_source);
+            $this->assertSame($district->external_id, $location['grid3Code']);
+            $this->assertSame($district->state->name, $location['state']);
+            $this->assertEquals($district->centroid_lat, $location['lat']);
+            $this->assertEquals($district->centroid_lng, $location['lng']);
+            $this->assertFalse($district->active);
         }
+    }
 
-        foreach ($pilot as $location) {
-            $engine->shouldReceive('evaluate')->once()
-                ->with(['district_id' => $location->id] + config('alert-demo.scenario'))
-                ->andReturn([
-                    'score' => 8.4,
-                    'risk_level' => 'HIGH',
-                    'reason' => 'Simulated rainfall and sanitation.',
-                    'children_at_risk' => 420,
-                    'time_window_days' => 5,
-                    'message' => 'Simulated cholera risk.',
-                    'action' => 'Pre-position ORS.',
-                ]);
-            $response = $this->post($url, ['district_id' => $location->id])->assertSessionHasNoErrors();
-            $alert = Alert::where('district_id', $location->id)->sole();
-            $result = '/alert-demo/'.$alert->id.'?country=nigeria';
-            $response->assertRedirect($result);
-            $this->get($result)->assertInertia(fn (Assert $page) => $page
-                ->where('alert.id', $alert->id)
-                ->where('alert.district_id', $location->id)
-                ->where('alert.district', $location->name)
-                ->where('alert.state', $location->state->name)
-                ->where('alert.action', 'Pre-position ORS.'));
-            $this->get('/alert-demo/'.$alert->id)->assertNotFound();
-        }
+    public function test_nigerian_alert_requests_and_ordinary_history_are_blocked_without_writes(): void
+    {
+        [$mora, $jere] = $this->preparePilot();
+        config(['alert-demo.enabled' => true]);
+        $operator = $this->createDemoOperator('operator-review@example.test');
+        $hazard = (string) Str::uuid();
+        DB::table('hazard_types')->insert(['id' => $hazard, 'name' => 'Cholera', 'code' => 'cholera', 'category' => 'disease']);
+        $score = RiskScore::create([
+            'district_id' => $jere->id, 'hazard_type_id' => $hazard, 'score' => 8.4,
+            'risk_level' => 'HIGH', 'calculation_source' => RiskScore::DEMO_SOURCE,
+            'children_at_risk' => 420, 'calculated_at' => now(),
+        ]);
+        $historical = Alert::create([
+            'district_id' => $jere->id, 'hazard_type_id' => $hazard, 'risk_score_id' => $score->id,
+            'organization_id' => $operator->organization_id, 'title' => 'Historical Jere demo',
+            'message' => 'Simulated', 'severity' => 'HIGH', 'priority' => 3, 'status' => 'pending',
+        ]);
 
+        $this->mock(RiskEngineService::class)->shouldNotReceive('evaluate');
+        $this->actingAs($operator, 'web');
+        // Active alone cannot promote a review location to an operational district.
+        $jere->forceFill(['active' => true])->save();
+        $this->postJson('/alert-demo/generate?country=nigeria', ['district_id' => $jere->id])->assertNotFound();
+        $this->postJson('/alert-demo/generate', ['country' => 'nigeria', 'district_id' => $mora->id])->assertNotFound();
+        $this->postJson('/alert-demo/login?country=nigeria', [])->assertNotFound();
+        $this->postJson('/alert-demo/generate?country=cameroon', ['district_id' => $jere->id])
+            ->assertUnprocessable()->assertJsonValidationErrors('district_id');
+        $this->get('/alert-demo/'.$historical->id.'?country=nigeria')->assertNotFound();
+        $this->get('/alert-demo/'.$historical->id)->assertNotFound();
         $this->get('/alert-demo')->assertInertia(fn (Assert $page) => $page
-            ->has('districts', 1)
-            ->where('districts.0.id', $cameroonDistrict)
-            ->has('savedAlerts', 0));
-        $jereAlert = Alert::where('district_id', $jere->id)->sole();
-        $this->travelTo(now()->startOfDay()->addHours(12));
-        $recordedAt = now()->subHour();
-        Alert::query()->update(['created_at' => now()->subDay()]);
-        $jereAlert->forceFill(['created_at' => $recordedAt])->save();
+            ->where('districts.0.id', $mora->id)->has('savedAlerts', 0));
+        $this->get('/?country=nigeria')->assertDontSee($historical->id);
 
-        $engine->shouldReceive('evaluate')->once()
-            ->with(['district_id' => $cameroonDistrict] + config('alert-demo.scenario'))
-            ->andReturn([
-                'score' => 8.4,
-                'risk_level' => 'HIGH',
-                'reason' => 'Simulated rainfall and sanitation.',
-                'children_at_risk' => 420,
-                'time_window_days' => 5,
-                'message' => 'Simulated cholera risk.',
-                'action' => 'Pre-position ORS.',
-            ]);
-        $this->post('/alert-demo/generate', ['district_id' => $cameroonDistrict])->assertSessionHasNoErrors();
+        config(['alert-demo.enabled' => false]);
+        $this->get('/?country=nigeria')->assertNotFound();
+        $this->get('/map-demo')->assertNotFound();
+        $this->postJson('/alert-demo/generate', ['district_id' => $mora->id])->assertNotFound();
 
-        $this->get('/?country=nigeria')->assertInertia(fn (Assert $page) => $page
-            ->where('stats.total_districts', 14)
-            ->where('stats.total_states', 4)
-            ->where('stats.total_alerts', 14)
-            ->where('savedAlerts.0.id', $jereAlert->id)
-            ->where('latestAlertAt', $recordedAt->toISOString())
-            ->has('recentActivity', 1, fn (Assert $event) => $event
-                ->where('id', $jereAlert->id)
-                ->where('location', 'Jere')
-                ->where('state', 'Borno')
-                ->where('recordedAt', $recordedAt->toISOString())));
-        $this->actingAs($otherOperator, 'web')->get('/alert-demo?country=nigeria')
-            ->assertInertia(fn (Assert $page) => $page->has('savedAlerts', 0));
-        $this->get('/?country=nigeria')->assertInertia(fn (Assert $page) => $page
-            ->has('savedAlerts', 0)->has('recentActivity', 0)->where('latestAlertAt', null));
+        Sanctum::actingAs($operator);
+        foreach ([false, true] as $enabled) {
+            config(['alert-demo.enabled' => $enabled]);
+            foreach ([
+                ['district_id' => $jere->id],
+                ['district_id' => $jere->id, 'country' => 'cameroon'],
+                ['district_id' => $mora->id, 'country' => 'nigeria'],
+            ] as $submission) {
+                $this->postJson('/api/alerts/generate', $submission + config('alert-demo.scenario'))
+                    ->assertUnprocessable()->assertJsonValidationErrors('district_id');
+            }
+        }
 
-        $this->assertDatabaseCount('risk_scores', 15);
-        $this->assertDatabaseCount('alerts', 15);
+        $this->assertDatabaseCount('risk_scores', 1);
+        $this->assertDatabaseCount('alerts', 1);
+        $this->assertDatabaseHas('alerts', ['id' => $historical->id, 'district_id' => $jere->id]);
+        $this->assertDatabaseHas('risk_scores', ['id' => $score->id, 'children_at_risk' => 420]);
+    }
+
+    public function test_operational_batch_and_explicit_selectors_use_the_same_eligibility(): void
+    {
+        [$mora, $jere] = $this->preparePilot();
+        $inactive = District::create([
+            'name' => 'Inactive Cameroon', 'country_id' => $mora->country_id,
+        ]);
+        $inactive->forceFill(['active' => false])->save();
+
+        $scoring = $this->mock(RiskScoringService::class);
+        $scoring->shouldReceive('assessDistrict')->times(3)
+            ->withArgs(fn (District $district) => $district->id === $mora->id)
+            ->andReturn(new DistrictRiskAssessment(['risk_level' => 'low']));
+        $chirps = $this->mock(ChirpsService::class);
+        $chirps->shouldReceive('getRainfallForDistrict')->times(3)
+            ->withArgs(fn (District $district) => $district->id === $mora->id)
+            ->andReturn(['period' => ['start' => '2026-01-01', 'end' => '2026-01-07'],
+                'analysis' => ['total_rainfall_mm' => 0, 'max_48h_mm' => 0, 'flood_risk_level' => 'low']]);
+        $chirps->shouldReceive('shouldGenerateFloodAlert')->times(3)->andReturn(false);
+
+        foreach ([$jere, $inactive] as $district) {
+            foreach ([$district->id, $district->name] as $selector) {
+                $this->artisan('risk:assess', ['district' => $selector, '--force' => true])->assertExitCode(1);
+                $this->artisan('chirps:ingest', ['--district' => $selector])->assertExitCode(1);
+            }
+        }
+        $jere->forceFill(['active' => true])->save();
+        $this->artisan('risk:assess', ['--force' => true])->assertSuccessful();
+        $this->artisan('chirps:ingest')->assertSuccessful();
+        foreach ([$mora->id, $mora->name] as $selector) {
+            $this->artisan('risk:assess', ['district' => $selector, '--force' => true])->assertSuccessful();
+            $this->artisan('chirps:ingest', ['--district' => $selector])->assertSuccessful();
+        }
+    }
+
+    public function test_direct_operational_service_calls_reject_ineligible_districts(): void
+    {
+        [$mora, $jere] = $this->preparePilot();
+        $staleMora = clone $mora;
+        $mora->forceFill(['active' => false])->save();
+        $jere->forceFill(['active' => true])->save();
+
+        Http::preventStrayRequests();
+        Http::fake();
+        foreach ([$jere, $staleMora] as $district) {
+            foreach ([
+                fn () => (new RiskScoringService)->assessDistrict($district),
+                fn () => (new RiskEngineService)->evaluate(['district_id' => $district->id]),
+                fn () => (new ChirpsService)->getRainfallForDistrict($district, Carbon::today(), Carbon::today()),
+            ] as $call) {
+                try {
+                    $call();
+                    $this->fail('Expected the operational eligibility guard to reject the district.');
+                } catch (\DomainException $exception) {
+                    $this->assertSame('This district is ineligible for operational processing.', $exception->getMessage());
+                }
+            }
+        }
+        Http::assertNothingSent();
+    }
+
+    public function test_conflict_assignment_requires_an_eligible_district_and_unambiguous_country_evidence(): void
+    {
+        [$mora, $jere] = $this->preparePilot();
+        // Register the two PostgreSQL scalar functions used by the distance query.
+        $pdo = DB::connection()->getPdo();
+        $pdo->sqliteCreateFunction('least', min(...), 2);
+        $pdo->sqliteCreateFunction('greatest', max(...), 2);
+        foreach (['acos' => acos(...), 'cos' => cos(...), 'radians' => deg2rad(...), 'sin' => sin(...)] as $name => $function) {
+            $pdo->sqliteCreateFunction($name, $function, 1);
+        }
+        Schema::create('conflict_provider_sources', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->string('code');
+        });
+        Schema::create('conflict_categories', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->string('code');
+        });
+        DB::table('conflict_provider_sources')->insert(['id' => (string) Str::uuid(), 'code' => 'ACLED']);
+        DB::table('conflict_categories')->insert(['id' => (string) Str::uuid(), 'code' => 'BATTLES']);
+
+        $cameroon = Country::findOrFail($mora->country_id);
+        $nigeria = Country::findOrFail($jere->country_id);
+        $mora->forceFill(['centroid_lat' => 12.03, 'centroid_lng' => 13.19])->save();
+        District::create([
+            'name' => 'Closer district in the wrong country', 'country_id' => $nigeria->id,
+            'centroid_lat' => 11.940512, 'centroid_lng' => 13.183210,
+        ]);
+        $nearby = District::create([
+            'name' => 'Closer inactive district', 'country_id' => $cameroon->id,
+            'centroid_lat' => 11.940512, 'centroid_lng' => 13.183210,
+        ]);
+        $nearby->forceFill(['active' => false])->save();
+
+        $event = [
+            'event_id_cnty' => 'test-1', 'event_type' => 'Battles', 'event_date' => '2026-01-01',
+            'latitude' => 11.940512, 'longitude' => 13.183210,
+        ];
+        $normalizer = new ConflictEventNormalizer('ACLED');
+        $this->assertSame($mora->id, $normalizer->normalize($event + ['country' => 'Cameroon'], $cameroon)['district_id']);
+        $this->assertNull($normalizer->normalize($event, $cameroon)['district_id']);
+        $this->assertNull($normalizer->normalize($event + ['country' => 'Nigeria'], $cameroon)['district_id']);
+        $this->assertNull($normalizer->normalize($event + ['country' => ['Cameroon', 'Nigeria']], $cameroon)['district_id']);
+        $jere->forceFill(['active' => true])->save();
+        $this->assertSame($mora->id, $normalizer->normalize($event + ['country' => 'CMR'], $cameroon)['district_id']);
+        $nearby->forceFill(['country_id' => $nigeria->id])->save();
+        $this->assertNotSame($jere->id, $normalizer->normalize($event + ['country' => 'Nigeria'], $nigeria)['district_id']);
+        $nearby->forceFill([
+            'country_id' => $cameroon->id, 'active' => true,
+            'centroid_lat' => $mora->centroid_lat, 'centroid_lng' => $mora->centroid_lng,
+        ])->save();
+        $this->assertNull($normalizer->normalize($event + ['country' => 'Cameroon'], $cameroon)['district_id']);
+    }
+
+    private function preparePilot(): array
+    {
+        config([
+            'app.key' => 'base64:'.base64_encode(Encrypter::generateKey(config('app.cipher'))),
+            'inertia.pages.paths' => [resource_path('js/Pages')],
+        ]);
+        $this->withoutVite();
+        $this->createAlertTables();
+        $nigeria = Country::where('iso3', 'NGA')->sole();
+        foreach (['Kaduna', 'Kano', 'Borno', 'Jigawa'] as $state) {
+            DB::table('states')->insert(['id' => (string) Str::uuid(), 'name' => $state, 'country_id' => $nigeria->id]);
+        }
+        $this->seed(NigeriaPilotDistrictsSeeder::class);
+        $mora = District::create([
+            'name' => 'Mora', 'country_id' => Country::where('iso3', 'CMR')->value('id'),
+        ]);
+
+        return [$mora, District::where('name', 'Jere')->sole()];
     }
 
     private function createDemoOperator(string $email): User
@@ -513,9 +601,10 @@ class AlertSecurityTest extends TestCase
         Schema::create('countries', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->string('iso3');
+            $table->string('name');
         });
-        foreach (['CMR', 'NGA'] as $iso3) {
-            DB::table('countries')->insert(['id' => Str::uuid()->toString(), 'iso3' => $iso3]);
+        foreach (['CMR' => 'Cameroon', 'NGA' => 'Nigeria'] as $iso3 => $name) {
+            DB::table('countries')->insert(['id' => Str::uuid()->toString(), 'iso3' => $iso3, 'name' => $name]);
         }
         Schema::create('states', function (Blueprint $table) {
             $table->uuid('id')->primary();

@@ -46,42 +46,45 @@ class AlertController extends Controller
         abort_unless($user, 401);
         abort_unless($user->active && $user->canCreateAlerts(), 403);
 
-        $country = AlertDemoLocations::country($request);
-        $data = $request->validate(['district_id' => ['required', 'uuid']]);
-        $district = AlertDemoLocations::districts($country)->find($data['district_id']);
-
-        if (! $district) {
-            throw ValidationException::withMessages(['district_id' => 'Select a location in the chosen country.']);
-        }
-
         $request->merge(config('alert-demo.scenario'));
 
-        [, $alert] = $this->createAlert($request, RiskScore::DEMO_SOURCE, $user->organization_id, $district);
+        [, $alert] = $this->createAlert($request, RiskScore::DEMO_SOURCE, $user->organization_id);
 
-        return to_route('alert-demo.show', ['alertId' => $alert->id] + AlertDemoLocations::routeCountry($country));
+        return to_route('alert-demo.show', ['alertId' => $alert->id]);
     }
 
     private function createAlert(
         Request $request,
         string $source,
         ?string $organizationId = null,
-        ?District $district = null,
     ): array {
         $data = $request->validate([
             'district_id'         => ['required', 'uuid', Rule::exists('districts', 'id')],
+            'country'             => ['sometimes', 'required', 'string'],
             'rainfall_mm'         => 'required|numeric|min:0',
             'temperature'         => 'required|numeric',
             'sanitation_coverage' => 'required|numeric|between:0,1',
             'under5_population'   => 'required|integer|min:0',
         ]);
 
-        if (! $district) {
-            $district = District::findOrFail($data['district_id']);
-
-            if (array_key_exists($district->code ?? '', AlertDemoLocations::nigeriaFixtures())) {
-                throw ValidationException::withMessages(['district_id' => 'Use the alert demo for this pilot location.']);
-            }
+        $country = match (strtolower($data['country'] ?? '')) {
+            '' => null,
+            'cameroon' => 'CMR',
+            'nigeria' => 'NGA',
+            default => strtoupper($data['country']),
+        };
+        $eligible = $source === RiskScore::DEMO_SOURCE
+            ? AlertDemoLocations::districts()
+            : District::query()->operational();
+        if ($country !== null) {
+            $eligible->inCountry($country);
         }
+
+        $district = $eligible->find($data['district_id']);
+        if (! $district) {
+            throw ValidationException::withMessages(['district_id' => 'Select an eligible district in the requested country.']);
+        }
+        unset($data['country']);
 
         // Resolve hazard_type_id from hazard_types table
         $hazardTypeId = DB::table('hazard_types')
@@ -90,6 +93,8 @@ class AlertController extends Controller
 
         try {
             $result = $this->riskEngine->evaluate($data);
+        } catch (\DomainException $exception) {
+            throw ValidationException::withMessages(['district_id' => $exception->getMessage()]);
         } catch (ConnectionException|RequestException $exception) {
             report($exception);
 

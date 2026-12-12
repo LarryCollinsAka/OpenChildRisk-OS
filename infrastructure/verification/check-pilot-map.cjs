@@ -1,12 +1,15 @@
 // Run with Node.js against a seeded local Compose rehearsal with the alert demo enabled.
 // Make playwright-core available to Node and install its Chromium browser beforehand.
-// Usage: node infrastructure/verification/check-pilot-map.cjs https://localhost:18443
+// Usage: node infrastructure/verification/check-pilot-map.cjs https://localhost:18443 [--disabled]
 
 const assert = require('node:assert/strict')
 const { test } = require('node:test')
 const { chromium } = require('playwright-core')
 
 const origin = new URL(process.argv[2] ?? 'https://localhost:18443')
+const mode = process.argv[3]
+assert.ok(mode === undefined || mode === '--disabled', 'Use --disabled when the demo flag is off')
+const demoDisabled = mode === '--disabled'
 assert.ok(
     ['http:', 'https:'].includes(origin.protocol) && ['localhost', '127.0.0.1', '[::1]'].includes(origin.hostname),
     'Use a local Compose rehearsal URL',
@@ -28,14 +31,39 @@ async function pilotPinsInView(map) {
     })
 }
 
-test('pilot map keeps country bounds when switching after panning and zooming', { timeout: 30000 }, async () => {
+const testName = demoDisabled
+    ? 'demo routes and links are unavailable when the feature flag is off'
+    : 'pilot map keeps country bounds when switching after panning and zooming'
+
+test(testName, { timeout: 30000 }, async () => {
     const browser = await chromium.launch()
     try {
         const page = await browser.newPage({
             viewport: { width: 1440, height: 960 },
             ignoreHTTPSErrors: true,
         })
-        await page.goto(new URL('/map-demo', origin).href, { waitUntil: 'domcontentloaded' })
+        if (demoDisabled) {
+            const dashboard = await page.goto(new URL('/', origin).href, { waitUntil: 'domcontentloaded' })
+            assert.equal(dashboard.status(), 200)
+            await page.locator('.leaflet-container').waitFor()
+            assert.equal(await page.getByLabel(/^Country/).count(), 0)
+            assert.equal(await page.getByRole('link', { name: /open (?:pilot map|alert) demo/i }).count(), 0)
+            for (const path of ['/?country=nigeria', '/map-demo', '/map-demo?country=nigeria', '/alert-demo']) {
+                const response = await page.goto(new URL(path, origin).href, { waitUntil: 'domcontentloaded' })
+                assert.equal(response.status(), 404, path)
+            }
+            return
+        }
+
+        const scoringPosts = []
+        page.on('request', request => {
+            if (request.method() === 'POST' && ['/alert-demo/generate', '/api/alerts/generate'].includes(new URL(request.url()).pathname)) {
+                scoringPosts.push(request.url())
+            }
+        })
+        await page.goto(new URL('/', origin).href, { waitUntil: 'domcontentloaded' })
+        await page.getByRole('link', { name: 'Open pilot map demo' }).click()
+        await page.waitForURL(new URL('/map-demo', origin).href)
         const country = page.getByLabel(/^Country/)
         const map = page.locator('.leaflet-container')
         const mapPane = map.locator('.leaflet-map-pane')
@@ -84,18 +112,37 @@ test('pilot map keeps country bounds when switching after panning and zooming', 
 
         const lga = page.getByLabel(/^Pilot LGA/)
         await lga.selectOption({ label: 'Jere' })
-        const alertLink = page.getByRole('link', { name: 'Run the simulated Nigeria alert' })
-        const alertUrl = new URL(await alertLink.getAttribute('href'), origin)
-        assert.equal(alertUrl.pathname, '/alert-demo')
-        assert.equal(alertUrl.searchParams.get('country'), 'nigeria')
-        assert.ok(await lga.inputValue())
-        assert.equal(alertUrl.searchParams.get('district_id'), await lga.inputValue())
+        const jereId = await lga.inputValue()
+        assert.ok(jereId)
+        await page.getByText('Jere · Borno State', { exact: true }).waitFor()
+        await page.getByText(/GRID3 113.*11\.940512.*13\.183210/).waitFor()
+        assert.equal(await page.getByRole('link', { name: /simulated.*alert/i }).count(), 0)
+        await lga.selectOption('')
+        await map.locator(`.pilot-map-location-${jereId}`).click()
+        assert.equal(await lga.inputValue(), jereId)
 
         await country.selectOption('CMR')
         await page.getByRole('link', { name: 'Run the simulated Cameroon alert' }).waitFor()
         await country.selectOption('NGA')
         assert.equal(await lga.inputValue(), '')
-        assert.equal(new URL(await alertLink.getAttribute('href'), origin).searchParams.has('district_id'), false)
+        assert.equal(await page.getByRole('link', { name: /simulated.*alert/i }).count(), 0)
+        assert.deepEqual(await lga.locator('optgroup').evaluateAll(groups =>
+            groups.map(group => [group.label, group.children.length])),
+        [['Borno', 3], ['Jigawa', 4], ['Kaduna', 4], ['Kano', 3]])
+
+        await page.goto(new URL('/?country=nigeria', origin).href, { waitUntil: 'domcontentloaded' })
+        await page.getByText('Risk assessment and alerts are pending local validation.').waitFor()
+        await page.getByLabel('Find an LGA on the map').selectOption({ label: 'Jere' })
+        const popup = page.locator('.leaflet-popup')
+        await popup.getByText('GRID3 113').waitFor()
+        assert.equal(await popup.getByText(/risk|children|severity/i).count(), 0)
+        assert.equal(await page.getByRole('link', { name: 'Open alert demo' }).count(), 0)
+
+        await page.goto(new URL('/map-demo?country=nigeria&district_id=invalid', origin).href, { waitUntil: 'domcontentloaded' })
+        assert.equal(await lga.inputValue(), '')
+        const blocked = await page.goto(new URL('/alert-demo?country=nigeria&district_id=invalid', origin).href, { waitUntil: 'domcontentloaded' })
+        assert.equal(blocked.status(), 404)
+        assert.deepEqual(scoringPosts, [])
     } finally {
         await browser.close()
     }

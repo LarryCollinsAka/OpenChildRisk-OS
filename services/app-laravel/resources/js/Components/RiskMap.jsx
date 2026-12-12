@@ -89,9 +89,9 @@ export default function RiskMap({ districts, facilities, pilot = false }) {
                             radius={pilot ? 7 : (district.risk ?? 0) * 3000}
                             className={pilot ? `pilot-lga-marker pilot-lga-${district.id}` : undefined}
                             pathOptions={{
-                                fillColor: riskColors[district.status],
+                                fillColor: pilot ? '#60a5fa' : riskColors[district.status],
                                 fillOpacity: pilot ? 0.75 : 0.4,
-                                color: riskColors[district.status],
+                                color: pilot ? '#1d4ed8' : riskColors[district.status],
                                 weight: 2,
                             }}
                         >
@@ -99,13 +99,22 @@ export default function RiskMap({ districts, facilities, pilot = false }) {
                                 <div className="p-2">
                                     <h3 className="font-bold text-lg mb-2">{district.name}</h3>
                                     <div className="space-y-1 text-sm">
-                                        {pilot && <p>{district.state}</p>}
-                                        <p><span className="font-semibold">{pilot ? 'Simulated flood-risk score:' : 'Risk Score:'}</span>{' '}
-                                            {district.risk == null ? 'Unavailable' : `${pilot ? district.risk.toFixed(1) : district.risk}/10`}
-                                        </p>
-                                        <p><span className="font-semibold">Status:</span> {district.status}</p>
-                                        <p><span className="font-semibold">Vulnerable Children:</span> {district.population ?? 'Unavailable'}</p>
-                                        {!pilot && <p><span className="font-semibold">Key Factors:</span> {district.factors}</p>}
+                                        {pilot ? (
+                                            <>
+                                                <p>{district.state} State</p>
+                                                <p>GRID3 {district.grid3Code}</p>
+                                                <p>{district.lat.toFixed(6)}, {district.lng.toFixed(6)}</p>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <p><span className="font-semibold">Risk Score:</span>{' '}
+                                                    {district.risk == null ? 'Unavailable' : `${district.risk}/10`}
+                                                </p>
+                                                <p><span className="font-semibold">Status:</span> {district.status}</p>
+                                                <p><span className="font-semibold">Vulnerable Children:</span> {district.population ?? 'Unavailable'}</p>
+                                                <p><span className="font-semibold">Key Factors:</span> {district.factors}</p>
+                                            </>
+                                        )}
                                     </div>
                                 </div>
                             </Popup>

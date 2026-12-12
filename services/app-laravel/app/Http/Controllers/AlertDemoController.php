@@ -8,7 +8,6 @@ use App\Services\AlertDemoLocations;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -17,24 +16,20 @@ class AlertDemoController extends Controller
 {
     public function show(Request $request, ?string $alertId = null): Response
     {
-        $country = AlertDemoLocations::country($request);
-        $districtId = $this->preselectedDistrictId($request, $country);
         $user = $request->user('web');
 
         if (! $user) {
-            return Inertia::render('AlertDemo', ['country' => $country, 'preselectedDistrictId' => $districtId]);
+            return Inertia::render('AlertDemo');
         }
 
         abort_unless($user->active && $user->canCreateAlerts(), 403);
 
-        $alerts = AlertDemoLocations::alerts($country, $user)->with(['district.state', 'riskScore']);
+        $alerts = AlertDemoLocations::alerts($user)->with(['district.state', 'riskScore']);
 
         $selected = $alertId ? (clone $alerts)->findOrFail($alertId) : null;
-        $districts = AlertDemoLocations::districts($country)->with('state:id,name')->orderBy('name')->get();
+        $districts = AlertDemoLocations::districts()->with('state:id,name')->orderBy('name')->get();
 
         return Inertia::render('AlertDemo', [
-            'country' => $country,
-            'preselectedDistrictId' => $districtId,
             'operator' => $user->name,
             'districts' => $districts->map(fn (District $district) => [
                 'id' => $district->id,
@@ -49,7 +44,6 @@ class AlertDemoController extends Controller
 
     public function login(Request $request): RedirectResponse
     {
-        $country = AlertDemoLocations::country($request);
         $credentials = $request->validate([
             'email' => ['required', 'email'],
             'password' => ['required', 'string'],
@@ -63,32 +57,15 @@ class AlertDemoController extends Controller
 
         $request->session()->regenerate();
 
-        $query = AlertDemoLocations::routeCountry($country);
-        if ($districtId = $this->preselectedDistrictId($request, $country)) {
-            $query['district_id'] = $districtId;
-        }
-
-        return to_route('alert-demo.show', $query);
-    }
-
-    private function preselectedDistrictId(Request $request, string $country): ?string
-    {
-        $candidate = $request->query('district_id');
-
-        if ($country !== 'nigeria' || ! is_string($candidate) || ! Str::isUuid($candidate)) {
-            return null;
-        }
-
-        return AlertDemoLocations::districts($country)->whereKey($candidate)->value('id');
+        return to_route('alert-demo.show');
     }
 
     public function logout(Request $request): RedirectResponse
     {
-        $country = AlertDemoLocations::country($request);
         Auth::guard('web')->logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return to_route('alert-demo.show', AlertDemoLocations::routeCountry($country));
+        return to_route('alert-demo.show');
     }
 }

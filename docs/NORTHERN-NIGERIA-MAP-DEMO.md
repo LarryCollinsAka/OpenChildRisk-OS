@@ -1,6 +1,6 @@
 # Northern Nigeria map demo
 
-The pilot map opens on Cameroon. Nigeria uses the same 14 seeded LGAs and district IDs as the main dashboard.
+The pilot map opens on Cameroon. The Nigeria dashboard and pilot map share 14 seeded LGAs and district IDs. Both surfaces display geography while risk assessment and alerts are pending local validation.
 
 | State | Pilot LGAs |
 | --- | --- |
@@ -23,8 +23,8 @@ The First Schedule lists each LGA under the state shown. The demo points were de
    ```
 
 3. Open the dashboard and choose **Open pilot map demo**. Select **Nigeria** to fit the map to all 14 LGAs. Choose a **Pilot LGA** to center its pin and show its state and coordinates. Choose **All locations** to restore the full view.
-4. With an LGA selected, choose **Run the simulated Nigeria alert**. Sign in if prompted, review the selected LGA, and choose **Generate demo alert**. Starting from **All locations** leaves the form at **Select an LGA**.
-5. Switch back to **Cameroon**. Choose **Run the simulated Cameroon alert**, sign in as an authorized demo operator, and generate and reopen the Mora alert. The established result is **8.4 / 10** and **420** children estimated at risk in the simulated scenario. [Cameroon alert walkthrough](../services/app-laravel/README.md#run-the-dashboard-alert-demo).
+4. Select Jere or another LGA using the list or its marker. Check the state, GRID3 identifier and coordinates, and pan and zoom the map. Nigeria has no alert action. The map and Nigeria dashboard require `ALERT_DEMO_ENABLED=true`. With the flag unset or false both return 404, and the Cameroon dashboard remains available. The flag leaves the operational eligibility rules in force.
+5. Switch back to **Cameroon**. With `ALERT_DEMO_ENABLED=true`, choose **Run the simulated Cameroon alert**, sign in as an authorized demo operator, and generate and reopen the Mora alert. The fixed simulation produces **8.4 / 10** and **420** estimated children under five at risk in the scenario. [Cameroon alert walkthrough](../services/app-laravel/README.md#run-the-dashboard-alert-demo).
 
 The automated [local production Compose check](VERIFY-PRODUCTION-COMPOSE.md) enables the demo and checks the Cameroon and Nigeria map data over HTTPS before running the existing alert workflow.
 
@@ -32,6 +32,20 @@ The automated [local production Compose check](VERIFY-PRODUCTION-COMPOSE.md) ena
 
 The Cameroon seeders create Far North and East records in `districts` and link them to the existing country and state catalog. The operational dashboard reads active district coordinates and joins them to risk scores. The pilot map uses the same stored Cameroon locations and shows their state names.
 
-An LGA fits the district model as an administrative level 2 area. The existing schema can link a Nigerian district to its country and state, store a point in `centroid_lat` and `centroid_lng`, record an external source and code, and later hold a polygon in `geom`. The [pilot configuration](../services/app-laravel/config/map-demo.php) records the GRID3 codes and points. The Nigeria pilot seeder creates district records for the shared demo map and alert workflows. The pilot districts are inactive for operational ingestion and assessment. The commands and their services enforce active status and exclude `NG-GRID3-` pilot records independently of the demo configuration. Conflict assignment also requires matching event country evidence and an eligible nearby district in that country.
+An LGA fits the district model as an administrative level 2 area. The existing schema can link a Nigerian district to its country and state, store a point in `centroid_lat` and `centroid_lng`, record an external source and code, and later hold a polygon in `geom`. The [pilot configuration](../services/app-laravel/config/map-demo.php) records the GRID3 codes and points. The seeder creates geographic records for the map and dashboard. GRID3 lists Birniwa as Biriniwa under code `18021`.
 
-The Nigerian pins represent real geography. The Cameroon and Nigeria demo alerts use fixed rainfall, temperature, sanitation, and under-five population inputs from [the alert demo configuration](../services/app-laravel/config/alert-demo.php). Those inputs and the resulting score are illustrative. Observed conditions, reports verified by local partners, and uncertain forecasts are future evidence categories for the service-access workflow. Nigeria-specific scoring and Eastern Nigeria are outside this ticket.
+Inactive districts and the pilot's `NG-GRID3-` records are excluded from operational assessment, CHIRPS ingestion, conflict district assignment and alert generation. Conflict assignment requires event country evidence that matches the ingestion country, plus an eligible nearby district in that country. Existing Nigeria demo alerts are retained in storage and omitted from ordinary views. The public development proxy exposes the Python health check while Laravel handles district scoring and alert authorization.
+
+Nigerian scoring remains deferred until local partners and the project agree on evidence sources, coverage, seasonality, denominators, outcome definitions, model validation and operational release criteria. Eastern Nigeria remains out of scope.
+
+## Regression checks
+
+Run the Laravel tests with SQLite in memory, array cache and sessions and a synchronous queue. For the browser test, make `playwright-core` and its Chromium available and run against a seeded disposable Compose project. Run the browser check with the flag enabled for the walkthrough, and use `--disabled` when the flag is unset or false to verify the route and navigation gates.
+
+```bash
+cd services/app-laravel
+php artisan test --filter AlertSecurityTest
+cd ../..
+node infrastructure/verification/check-pilot-map.cjs https://localhost:18443
+bash infrastructure/verification/verify-production-compose.sh
+```

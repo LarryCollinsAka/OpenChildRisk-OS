@@ -418,7 +418,8 @@ function CameroonDashboard({ mapDistricts, stats, riskBands }) {
 
 export default function Dashboard({ country = 'cameroon', alertDemoEnabled, ...props }) {
     const nigeria = country === 'nigeria';
-    const titleControls = alertDemoEnabled && (
+    const demoAvailable = nigeria || alertDemoEnabled;
+    const titleControls = demoAvailable && (
         <label className="flex shrink-0 items-center gap-2 text-sm font-medium text-gray-700">
             Country
             <select value={country} className="rounded-md border border-gray-300 bg-white px-2 py-1"
@@ -430,21 +431,18 @@ export default function Dashboard({ country = 'cameroon', alertDemoEnabled, ...p
     );
 
     return (
-        <AppLayout title={`Risk Intelligence Dashboard — ${nigeria ? 'Nigeria' : 'Cameroon'}`} titleControls={titleControls}>
-            {alertDemoEnabled && (
+        <AppLayout title={nigeria ? 'Northern Nigeria geographical pilot' : 'Risk Intelligence Dashboard — Cameroon'} titleControls={titleControls}>
+            {demoAvailable && (
                 <section className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-blue-100 bg-blue-50 p-4">
-                    <div>
-                        <h2 className="font-semibold text-gray-900">Alert demo</h2>
-                        <p className="text-sm text-gray-700">Run a simulated cholera scenario and review the saved alert.</p>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                        <Link href="/map-demo" className="rounded-md border border-blue-700 px-4 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50">
-                            Open pilot map demo
-                        </Link>
-                        <Link href={'/alert-demo' + countryQuery(country)} className="rounded-md bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800">
+                    <Link href={nigeria ? '/map-demo?country=nigeria' : '/map-demo'}
+                        className="rounded-md border border-blue-700 px-4 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50">
+                        Open pilot map demo
+                    </Link>
+                    {!nigeria && alertDemoEnabled && (
+                        <Link href="/alert-demo" className="rounded-md bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800">
                             Open alert demo
                         </Link>
-                    </div>
+                    )}
                 </section>
             )}
             {nigeria ? <NigeriaDashboard {...props} /> : <CameroonDashboard {...props} />}

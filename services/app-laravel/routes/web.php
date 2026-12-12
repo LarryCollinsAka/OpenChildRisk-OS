@@ -24,7 +24,7 @@ Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
 
 Route::get('/map-demo', MapDemoController::class)->middleware(EnsureAlertDemoEnabled::class)->name('map-demo');
 
-Route::prefix('alert-demo')->name('alert-demo.')->middleware(EnsureAlertDemoEnabled::class)->group(function () {
+Route::prefix('alert-demo')->name('alert-demo.')->middleware(EnsureAlertDemoEnabled::class.':cameroon')->group(function () {
     Route::get('/{alertId?}', [AlertDemoController::class, 'show'])->whereUuid('alertId')->name('show');
     Route::post('/login', [AlertDemoController::class, 'login'])->middleware('throttle:10,1')->name('login');
     Route::post('/logout', [AlertDemoController::class, 'logout'])->name('logout');

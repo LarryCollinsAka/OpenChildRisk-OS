@@ -13,6 +13,12 @@
     @inertiaHead
 </head>
 <body class="antialiased">
+    @env('staging')
+        <aside role="note" style="background:#fff3cd;color:#422006;padding:1rem;text-align:center">
+            Private staging · Synthetic demonstration only. Scores and exposure estimates are unvalidated.
+            Do not use for public health decisions. Northern Nigeria is geography-only.
+        </aside>
+    @endenv
     @inertia
 </body>
 </html>

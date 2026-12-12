@@ -40,6 +40,8 @@ curl -fsS http://localhost:8080/risk-engine/api/v1/health
 docker compose exec -T redis redis-cli ping
 ```
 
+The default seed skips predictable users. If you explicitly authorize disposable local login fixtures, run `docker compose exec -T -e OCR_ALLOW_LOCAL_USERS=1 app php artisan db:seed --class=UserSeeder --no-interaction` once after the default seed. Never expose those accounts. Native local development can use the same process flag before `php artisan db:seed --class=UserSeeder`. Only local and testing environments allow those fixtures.
+
 Visit http://localhost:8080. Set the demo flag in the root environment before starting if required. Recreate the app after changing it. See [fixtures and migrations](docs/VERIFY-LARAVEL-MIGRATIONS.md).
 
 ### Native development
@@ -53,6 +55,8 @@ Use PHP 8.3 with Composer 2, PDO SQLite for tests and PDO PostgreSQL for applica
 ## Verification and deployment
 
 The Phase 1 baseline passed 14 PHPUnit tests with 304 assertions, live Python integration, Vite build, HTTPS and browser checks, 58 migrations, idempotent pilot reseeding and four PostgreSQL conflict assignment checks. Five HTTPS API cases used a disposable token fixture. These results establish software behavior for the tested revision only.
+
+[Private staging preparation](docs/STAGING.md) uses a separate loopback-only Nginx and PHP-FPM stack. Runtime verification and dependency review are pending. This configuration is independent of the six-service local rehearsal.
 
 Start with [local TLS](docs/VERIFY-LOCAL-TLS.md), [isolated Compose verification](docs/VERIFY-PRODUCTION-COMPOSE.md), [backup and restore](docs/VERIFY-DEMO-BACKUP.md) and [rollback](docs/VERIFY-RELEASE-ROLLBACK.md). These rehearsals do not establish a live deployment.
 

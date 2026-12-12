@@ -13,13 +13,14 @@ The First Schedule lists each LGA under the state shown. The demo points were de
 
 ## Run the walkthrough
 
-1. Set up the root environment file and application key. Use a fresh local Compose database for the seeded accounts. [README quick start](../README.md#quick-start).
+1. Set up the root environment file and application key. Use a fresh isolated local database. The following commands start a new stack and explicitly authorize local fixture users for the sign-in walkthrough. Skip the last command for map-only review. [README quick start](../README.md#quick-start).
 2. Start Compose with the demo enabled, then migrate and seed the database.
 
    ```bash
    ALERT_DEMO_ENABLED=true docker compose up -d --build --wait
    docker compose exec -T app php artisan migrate --no-interaction
    docker compose exec -T app php artisan db:seed --no-interaction
+   docker compose exec -T -e OCR_ALLOW_LOCAL_USERS=1 app php artisan db:seed --class=UserSeeder --no-interaction
    ```
 
 3. Open the dashboard and choose **Open pilot map demo**. Select **Nigeria** to fit the map to all 14 LGAs. Choose a **Pilot LGA** to center its pin and show its state and coordinates. Choose **All locations** to restore the full view.

@@ -17,7 +17,7 @@ The [rehearsal script](../infrastructure/verification/verify-production-compose.
 ```bash
 "${compose[@]}" up --build --detach --wait --wait-timeout 180
 "${compose[@]}" exec -T app php artisan migrate --force --no-interaction
-"${compose[@]}" exec -T app php artisan db:seed --force --quiet --no-interaction
+"${compose[@]}" exec -T -e APP_ENV=testing -e OCR_ALLOW_LOCAL_USERS=1 app php artisan db:seed --force --quiet --no-interaction
 ```
 
 The [HTTPS check](../infrastructure/verification/check-https.py) signs in as the seeded field officer, generates the Mora alert, opens it twice, and captures its UUID. The script queries PostgreSQL for one matching row with the expected Mora district, score, and children-at-risk estimate. It then builds a rehearsal candidate from the same source with the build label `org.openchildrisk.rehearsal=release-candidate`.
@@ -35,6 +35,8 @@ export IMAGE_TAG=$tag
 ```
 
 At each stage the script checks PostgreSQL and Redis container health, runs `nginx -t`, calls Laravel's `/up` through HTTPS with certificate validation, and checks the Python health and MinIO readiness endpoints from Laravel. The release and rollback checks sign in with fresh sessions and reopen the UUID captured on the known-good image. The script checks that the candidate has the same filesystem layers as the known-good image, verifies the running Laravel image ID after each switch, and confirms that the same PostgreSQL and Python containers remain in service. It then removes the project's containers, networks, and disposable volumes with `docker compose down --volumes --remove-orphans` using the scoped Compose arguments. The local images and temporary artifacts remain available for inspection. The artifacts contain throwaway credentials and a TLS private key.
+
+The revised seeding invocation and Redis checks require another isolated run. For FPM and the five-service topology follow [private staging](STAGING.md).
 
 ## Observed results
 

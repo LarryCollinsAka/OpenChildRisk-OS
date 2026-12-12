@@ -9,12 +9,14 @@
 
 ## Run the dashboard alert demo
 
+[Local setup](../../README.md#quick-start) now requires explicit per-process opt-in to seed known local accounts. They are excluded in staging and production. Use [private staging provisioning](../../docs/STAGING.md) only on a fresh staging database. The demo flag controls access independently.
+
 Use a disposable demo database with the Laravel migrations applied and the Cameroon district and cholera hazard fixtures loaded. Sign in with an active operator account that has `create_alerts` in its stored organization. [Database setup and seed verification](../../docs/VERIFY-LARAVEL-MIGRATIONS.md).
 
 1. Start the Python risk engine and set `RISK_ENGINE_URL` in the Laravel environment to its base URL, for example `http://127.0.0.1:18749`.
 2. Set `ALERT_DEMO_ENABLED=true` in the Laravel environment. If configuration is cached, run `php artisan config:clear`.
 3. Build the frontend with `npm ci` and `npm run build`. Run Laravel with its application key and a working session store.
-4. Open the dashboard and choose **Open alert demo**. Sign in, select Mora, and choose **Generate demo alert**.
+4. Open the dashboard and open `/alert-demo`. Sign in, select Mora, and choose **Generate demo alert**.
 5. The fixed scenario should show **8.4 / 10** and **420** as an unvalidated illustration. Refresh the alert page or reopen the alert from **Saved demo alerts** to confirm it was saved.
 
 Demo alerts belong to the operator's organization and are excluded from the dashboard's operational map scores and pending-alert count.
@@ -51,17 +53,9 @@ In addition, [Laracasts](https://laracasts.com) contains thousands of video tuto
 
 You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
 
-## Agentic Development
+## Framework resources
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
-
-```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
-```
-
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+The following links concern the Laravel framework itself. Use the [project contribution guide](../../CONTRIBUTING.md) for OpenChildRisk OS. Optional framework tools are outside the locked installation.
 
 ## Contributing
 

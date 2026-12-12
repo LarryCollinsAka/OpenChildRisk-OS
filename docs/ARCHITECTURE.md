@@ -17,6 +17,8 @@ The production Compose file places Nginx and Laravel on the edge network. Larave
 
 The production verification scripts create temporary project networks and volumes for each run. The release rehearsal replaces the Laravel container and restarts Nginx so it resolves Laravel's new address. PostgreSQL keeps the same volume through both switches. [Release and rollback rehearsal](VERIFY-RELEASE-ROLLBACK.md).
 
+The [private staging stack](STAGING.md) uses five services, one loopback TLS listener and a dedicated PHP-FPM runtime. MinIO, API ingress, provider administration, ingestion jobs and delivery workers are outside that walkthrough. Production rehearsal Compose still uses Artisan HTTP. Its Redis probe now checks for an authenticated PONG when configured. Production Compose does not pass the demo flag without an override.
+
 ## Troubleshoot the local stack
 
 If Laravel shows `could not translate host name "postgres" to address`, check the Compose service status and resolve `postgres` from inside Laravel. Run these commands from the repository root.

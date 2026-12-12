@@ -6,7 +6,7 @@ This rehearsal backs up a seeded OpenChildRisk demo database after an operator g
 
 Use PostgreSQL 16 client tools with PostgreSQL 16 servers and matching PostGIS 3.4 extension files. The source and restore commands below connect to private Unix sockets. Use a target database owner with privileges to install `postgis`, `pg_trgm`, and `uuid-ossp`. [Migration and seed verification](VERIFY-LARAVEL-MIGRATIONS.md).
 
-1. Migrate and seed an isolated source database. Point a local Laravel instance at it and enable the alert demo. [Dashboard demo setup](../services/app-laravel/README.md#run-the-dashboard-alert-demo).
+1. Migrate and seed an isolated source database with the explicit [local fixture opt-in](../README.md#quick-start) for the operator. Point a local Laravel instance at it and enable the alert demo. [Dashboard demo setup](../services/app-laravel/README.md#run-the-dashboard-alert-demo).
 2. Sign in as an authorized operator, choose **Mora**, and generate the alert. Copy the UUID from the resulting `/alert-demo/<uuid>` URL.
 3. Prepare a separate disposable PostgreSQL instance with the same extensions available. For a private local target, run the following in the shell you will use for the restore. The socket directory is private and the server listens only on that socket.
 
@@ -143,12 +143,14 @@ When the rehearsal is complete, stop the temporary target cluster with `pg_ctl -
 
 ## Verified result
 
+These historical counts predate the 14 pilot LGAs. For a new run compare the restored counts with that run’s source.
+
 The rehearsal used two separate PostgreSQL 16.15 clusters with PostGIS 3.4.2. The restored database contained all 58 migrations, 11 districts, 154,223 cities, and the single demo alert with its linked risk score. The alert details matched the source and stayed visible after a browser refresh.
 
 | Restored field | Value |
 | --- | --- |
 | District | Mora |
 | Risk score and level | 8.40 / 10, HIGH |
-| Estimated children under five at risk | 420 |
+| Unvalidated simulation output for children under five | 420 |
 | Alert status | Pending |
 | Recommended action | Pre-position ORS at all health posts. Alert CHWs immediately. Activate water chlorination. Notify district health officer. |

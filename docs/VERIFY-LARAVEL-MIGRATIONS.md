@@ -11,7 +11,7 @@ This check builds the application database from the migrations in `services/app-
 
 ## Run from the checkout
 
-Paste the whole block into a terminal inside the repository. Leave `VERIFY_SEED=0` for the schema check alone. Set it to `1` on the first line to also run `DatabaseSeeder` and verify the demo data before cleanup. The clean shell keeps the invoking terminal's home directory and executable search path. The temporary app copy contains tracked working files, so local environment files, cached Laravel configuration and installed dependencies from this checkout are excluded. Each invocation creates a fresh database from `template0` and removes its temporary cluster and app on exit.
+Paste the whole block into a terminal inside the repository. Leave `VERIFY_SEED=0` for the schema check alone. Set it to `1` on the first line to authorize disposable local test users, run `DatabaseSeeder` and verify the demo data before cleanup. The clean shell keeps the invoking terminal's home directory and executable search path. The temporary app copy contains tracked working files, so local environment files, cached Laravel configuration and installed dependencies from this checkout are excluded. Each invocation creates a fresh database from `template0` and removes its temporary cluster and app on exit.
 
 ```bash
 env -i VERIFY_SEED=0 HOME="$HOME" PATH="$PATH" bash <<'VERIFY'
@@ -76,7 +76,7 @@ echo 'Laravel migration verification passed.'
 
 if [[ "$VERIFY_SEED" == 1 ]]; then
     echo 'Running the default Laravel seeders in the disposable database.'
-    php artisan db:seed --quiet --no-interaction
+    OCR_ALLOW_LOCAL_USERS=1 php artisan db:seed --quiet --no-interaction
 
     check_count() {
         local label=$1 expected=$2 query=$3 actual

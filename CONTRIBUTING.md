@@ -282,7 +282,7 @@ Why was this approach chosen?
 
 ### Examples
 
-```bash
+```text
 feat(risk-engine): add heat stress scorer for under-5
 
 fix(cholera): correct sanitation gap weight calculation

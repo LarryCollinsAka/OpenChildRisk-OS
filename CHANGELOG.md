@@ -9,6 +9,12 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Private staging preparation
+
+- Added a standalone five-service staging configuration, PHP-FPM and TLS edge images, role bootstrap and runtime grants, and a [rehearsal checklist](docs/STAGING.md). Runtime verification is pending.
+- Separated explicit local user fixtures from staging-only operator provisioning, removed credential printing and added a staging warning. Local walkthroughs now require fixture opt-in.
+- Restricted build contexts and updated the production rehearsal Redis startup and health probe. No application dependency lockfiles changed.
+
 ### Phase 1
 
 - Integrated operational district eligibility and Nigeria geography-only enforcement (`cb31173`, `f3af974`). Upstream PR #6 includes both original commits. Four state groups share 14 GRID3 pilot locations. The demo flag gates access without enabling Nigerian operational writes.

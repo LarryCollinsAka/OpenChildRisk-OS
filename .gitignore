@@ -43,3 +43,7 @@ Thumbs.db
 .vscode/
 .idea/
 *.swp
+
+# Local staging configuration and private credentials
+.env.staging
+**/secrets/

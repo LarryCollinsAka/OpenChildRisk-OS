@@ -9,13 +9,14 @@ use App\Models\HazardType;
 use App\Models\DataSource;
 use App\Services\ChirpsService;
 use Carbon\Carbon;
+use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Log;
 
 class IngestChirpsRainfall extends Command
 {
     protected $signature = 'chirps:ingest 
                             {--days=7 : Number of days to analyze}
-                            {--district= : Optional district name filter}';
+                            {--district= : Optional district name or UUID}';
 
     protected $description = 'Ingest CHIRPS rainfall data and generate flood hazard events';
 
@@ -35,10 +36,14 @@ class IngestChirpsRainfall extends Command
         $this->newLine();
 
         // Get districts to process
-        $districtsQuery = District::query();
+        $districtsQuery = District::query()->operational();
         
         if ($districtFilter) {
-            $districtsQuery->where('name', 'like', "%{$districtFilter}%");
+            if (Str::isUuid($districtFilter)) {
+                $districtsQuery->whereKey($districtFilter);
+            } else {
+                $districtsQuery->where('name', 'like', "%{$districtFilter}%");
+            }
         }
         
         $districts = $districtsQuery->get();

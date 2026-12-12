@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -20,6 +21,8 @@ use Illuminate\Support\Facades\DB;
 class District extends Model
 {
     use HasFactory, HasUuids;
+
+    public const NIGERIA_PILOT_CODE_PREFIX = 'NG-GRID3-';
 
     protected $keyType = 'string';
     public $incrementing = false;
@@ -49,6 +52,18 @@ class District extends Model
     // =========================================================================
     // RELATIONSHIPS
     // =========================================================================
+
+    public function scopeInCountry(Builder $query, string $iso3): Builder
+    {
+        return $query->whereHas('country', fn (Builder $country) => $country->where('iso3', $iso3));
+    }
+
+    public function scopeOperational(Builder $query): Builder
+    {
+        return $query->where('active', true)
+            ->where(fn (Builder $codes) => $codes->whereNull('code')
+                ->orWhere('code', 'not like', self::NIGERIA_PILOT_CODE_PREFIX.'%'));
+    }
 
     public function riskScores()
     {

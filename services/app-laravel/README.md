@@ -19,6 +19,16 @@ Use a disposable demo database with the Laravel migrations applied and the Camer
 
 Demo alerts belong to the operator's organization and are excluded from the dashboard's operational map scores and pending-alert count.
 
+## Explore the Northern Nigeria geographical pilot
+
+Choose **Nigeria** from the dashboard country selector or open the pilot map. The pilot provides a state-grouped LGA selector, GRID3 identifiers and map points. Risk assessment and alerts are pending local validation. Set `ALERT_DEMO_ENABLED=true` to open the pilot map, Nigeria dashboard and Cameroon alert walkthrough. With the flag unset or false, the Cameroon dashboard remains available. [Pilot map and regression checks](../../docs/NORTHERN-NIGERIA-MAP-DEMO.md).
+
+A fresh `db:seed` loads all 14 pilot LGAs. To add only these locations to a local database with the seeded geography, run this from the repository root.
+
+```bash
+docker compose exec -T app php artisan db:seed --class=NigeriaPilotDistrictsSeeder --no-interaction
+```
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:

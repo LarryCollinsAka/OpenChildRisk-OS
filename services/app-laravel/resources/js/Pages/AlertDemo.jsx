@@ -89,11 +89,11 @@ function SavedAlerts({ alerts, selected }) {
         <section className="space-y-4 rounded-lg border border-gray-200 bg-white p-6" aria-labelledby="alerts-heading">
             <h2 id="alerts-heading" className="text-lg font-semibold">Saved demo alerts</h2>
             {selected && (
-                <article className="space-y-3 rounded-md border border-blue-100 bg-blue-50 p-4" aria-labelledby="saved-alert-heading">
+                <article data-alert-id={selected.id} data-location-id={selected.district_id} className="space-y-3 rounded-md border border-blue-100 bg-blue-50 p-4" aria-labelledby="saved-alert-heading">
                     <h3 id="saved-alert-heading" className="font-semibold">{selected.district} · {selected.severity} risk</h3>
                     <dl className="space-y-3 text-sm">
                         <div>
-                            <dt className="font-semibold">Score</dt>
+                            <dt className="font-semibold">Cholera scenario result</dt>
                             <dd>{selected.score} / 10</dd>
                         </div>
                         <div>
@@ -102,7 +102,7 @@ function SavedAlerts({ alerts, selected }) {
                         </div>
                         <div>
                             <dt className="font-semibold">Estimated children under five at risk</dt>
-                            <dd>{selected.children.toLocaleString()}</dd>
+                            <dd>{selected.children?.toLocaleString() ?? 'Unavailable'}</dd>
                         </div>
                         <div>
                             <dt className="font-semibold">Recommended action</dt>
@@ -121,8 +121,12 @@ function SavedAlerts({ alerts, selected }) {
                         <li key={alert.id} className="py-2">
                             <Link href={`/alert-demo/${alert.id}`} aria-current={alert.id === selected?.id ? 'page' : undefined}
                                 className="text-sm font-medium text-blue-700 hover:underline">
-                                {alert.title}
+                                {alert.district}
                             </Link>
+                            <p className="text-sm text-gray-700">
+                                Cholera scenario result {alert.score} / 10 · {alert.severity} risk
+                            </p>
+                            <p className="text-sm text-gray-700">Recommended action: {alert.action}</p>
                         </li>
                     ))}
                 </ul>
@@ -147,7 +151,7 @@ export default function AlertDemo({ operator, districts = [], scenario, savedAle
                         </div>
                     )}
                 </div>
-                <h1 className="mb-6 text-3xl font-bold tracking-tight">Alert demo</h1>
+                <h1 className="mb-6 text-3xl font-bold tracking-tight">Alert demo · Cameroon</h1>
                 {operator ? (
                     <div className="grid items-start gap-6 md:grid-cols-2">
                         <DemoScenario districts={districts} scenario={scenario} />

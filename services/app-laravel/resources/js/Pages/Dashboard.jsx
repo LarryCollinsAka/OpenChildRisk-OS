@@ -16,9 +16,13 @@
  * Dashboard.jsx <- DashboardController <- Database (Districts, Indicators, etc.)
  */
 
-import { Link } from '@inertiajs/react'
+import { Link, router } from '@inertiajs/react'
 import AppLayout from '../Layouts/AppLayout'
 import RiskMap from '../Components/RiskMap'
+import RiskLegend from '../Components/RiskLegend'
+import DashboardMapAndAlerts from '../Components/DashboardMapAndAlerts'
+import NigeriaDashboard from '../Components/NigeriaDashboard'
+import { countryQuery } from '../Components/demoCountry'
 import { TrendingUp, AlertTriangle, MapPin, Activity, Clock, CheckCircle, AlertCircle } from 'lucide-react'
 
 /**
@@ -28,7 +32,7 @@ import { TrendingUp, AlertTriangle, MapPin, Activity, Clock, CheckCircle, AlertC
  * @param {Array} props.mapDistricts - Array of district objects from database
  * @param {Object} props.stats - System-wide statistics (counts)
  */
-export default function Dashboard({ mapDistricts, stats, alertDemoEnabled }) {
+function CameroonDashboard({ mapDistricts, stats, riskBands }) {
     
     // ========================================================================
     // OPERATIONAL METRICS (Not Platform Metrics)
@@ -142,10 +146,10 @@ export default function Dashboard({ mapDistricts, stats, alertDemoEnabled }) {
     // Table format compresses: severity + population + drivers into one view
     // TODO: Fetch from compound_risk_assessments table
     const districtRiskSnapshot = [
-        { district: 'Mora', risk: 9.2, status: 'Critical', population: '12,000', factors: 'Poor WASH + Flood' },
-        { district: 'Makary', risk: 7.8, status: 'High', population: '8,500', factors: 'Heavy rainfall' },
-        { district: 'Kousseri', risk: 6.4, status: 'Medium', population: '6,200', factors: 'Low vaccination' },
-        { district: 'Yagoua', risk: 4.2, status: 'Low', population: '5,800', factors: 'Stable conditions' },
+        { district: 'Mora', risk: 9.2, population: '12,000', factors: 'Poor WASH + Flood' },
+        { district: 'Makary', risk: 7.8, population: '8,500', factors: 'Heavy rainfall' },
+        { district: 'Kousseri', risk: 6.4, population: '6,200', factors: 'Low vaccination' },
+        { district: 'Yagoua', risk: 4.2, population: '5,800', factors: 'Stable conditions' },
     ]
 
     // ========================================================================
@@ -172,18 +176,7 @@ export default function Dashboard({ mapDistricts, stats, alertDemoEnabled }) {
     ]
 
     return (
-        <AppLayout title="Risk Intelligence Dashboard">
-            {alertDemoEnabled && (
-                <section className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-blue-100 bg-blue-50 p-4">
-                    <div>
-                        <h2 className="font-semibold text-gray-900">Alert demo</h2>
-                        <p className="text-sm text-gray-700">Run a simulated cholera scenario and review the saved alert.</p>
-                    </div>
-                    <Link href="/alert-demo" className="rounded-md bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800">
-                        Open alert demo
-                    </Link>
-                </section>
-            )}
+        <>
             {/* ================================================================ */}
             {/* CRITICAL ALERTS BANNER (Urgency Signal)                          */}
             {/* ================================================================ */}
@@ -246,34 +239,17 @@ export default function Dashboard({ mapDistricts, stats, alertDemoEnabled }) {
             {/* ================================================================ */}
             {/* Left: Interactive map with REAL districts from database          */}
             {/* Right: Active alerts with explainability                         */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+            <div className="mb-6">
+              <DashboardMapAndAlerts>
                 {/* RISK MAP */}
-                <div className="bg-white rounded-lg shadow-sm border border-gray-200 h-[500px]">
+                <div className="bg-white rounded-lg shadow-sm border border-gray-200 min-w-0">
                     <div className="px-6 py-4 border-b border-gray-200">
-                        <div className="flex items-center justify-between">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
                             <h3 className="text-lg font-semibold text-gray-900">Far North Region — Risk Map</h3>
-                            {/* Legend showing risk color codes */}
-                            <div className="flex items-center space-x-4 text-xs">
-                                <div className="flex items-center">
-                                    <div className="w-3 h-3 rounded-full bg-red-600 mr-1"></div>
-                                    <span>Critical</span>
-                                </div>
-                                <div className="flex items-center">
-                                    <div className="w-3 h-3 rounded-full bg-orange-600 mr-1"></div>
-                                    <span>High</span>
-                                </div>
-                                <div className="flex items-center">
-                                    <div className="w-3 h-3 rounded-full bg-yellow-500 mr-1"></div>
-                                    <span>Medium</span>
-                                </div>
-                                <div className="flex items-center">
-                                    <div className="w-3 h-3 rounded-full bg-green-600 mr-1"></div>
-                                    <span>Low</span>
-                                </div>
-                            </div>
+                            <RiskLegend bands={riskBands} />
                         </div>
                     </div>
-                    <div className="h-[calc(500px-60px)]">
+                    <div className="h-[440px]">
                         {/* Pass REAL districts from database to map component */}
                         <RiskMap districts={mapDistricts} facilities={mapFacilities} />
                     </div>
@@ -308,6 +284,7 @@ export default function Dashboard({ mapDistricts, stats, alertDemoEnabled }) {
                         ))}
                     </div>
                 </div>
+              </DashboardMapAndAlerts>
             </div>
 
             {/* ================================================================ */}
@@ -364,7 +341,7 @@ export default function Dashboard({ mapDistricts, stats, alertDemoEnabled }) {
                 <div className="px-6 py-4 border-b border-gray-200">
                     <h3 className="text-lg font-semibold text-gray-900">District Risk Snapshot — Far North Region</h3>
                 </div>
-                <div className="overflow-hidden">
+                <div className="overflow-x-auto">
                     <table className="min-w-full divide-y divide-gray-200">
                         <thead className="bg-gray-50">
                             <tr>
@@ -377,6 +354,7 @@ export default function Dashboard({ mapDistricts, stats, alertDemoEnabled }) {
                         </thead>
                         <tbody className="bg-white divide-y divide-gray-200">
                             {districtRiskSnapshot.map((district) => {
+                                const status = riskBands.find(band => district.risk >= band.minimum).status
                                 const statusColors = {
                                     'Critical': 'bg-red-100 text-red-800',
                                     'High': 'bg-orange-100 text-orange-800',
@@ -392,8 +370,8 @@ export default function Dashboard({ mapDistricts, stats, alertDemoEnabled }) {
                                             {district.risk}
                                         </td>
                                         <td className="px-6 py-4 whitespace-nowrap">
-                                            <span className={`px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-full ${statusColors[district.status]}`}>
-                                                {district.status}
+                                            <span className={`px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-full ${statusColors[status]}`}>
+                                                {status}
                                             </span>
                                         </td>
                                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
@@ -434,6 +412,40 @@ export default function Dashboard({ mapDistricts, stats, alertDemoEnabled }) {
                     </div>
                 </div>
             </div>
-        </AppLayout>
+        </>
     )
+}
+
+export default function Dashboard({ country = 'cameroon', alertDemoEnabled, ...props }) {
+    const nigeria = country === 'nigeria';
+    const demoAvailable = nigeria || alertDemoEnabled;
+    const titleControls = demoAvailable && (
+        <label className="flex shrink-0 items-center gap-2 text-sm font-medium text-gray-700">
+            Country
+            <select value={country} className="rounded-md border border-gray-300 bg-white px-2 py-1"
+                onChange={event => router.get('/' + countryQuery(event.target.value), {}, { preserveScroll: true })}>
+                <option value="cameroon">Cameroon</option>
+                <option value="nigeria">Nigeria</option>
+            </select>
+        </label>
+    );
+
+    return (
+        <AppLayout title={nigeria ? 'Northern Nigeria geographical pilot' : 'Risk Intelligence Dashboard — Cameroon'} titleControls={titleControls}>
+            {demoAvailable && (
+                <section className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-blue-100 bg-blue-50 p-4">
+                    <Link href={nigeria ? '/map-demo?country=nigeria' : '/map-demo'}
+                        className="rounded-md border border-blue-700 px-4 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50">
+                        Open pilot map demo
+                    </Link>
+                    {!nigeria && alertDemoEnabled && (
+                        <Link href="/alert-demo" className="rounded-md bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800">
+                            Open alert demo
+                        </Link>
+                    )}
+                </section>
+            )}
+            {nigeria ? <NigeriaDashboard {...props} /> : <CameroonDashboard {...props} />}
+        </AppLayout>
+    );
 }

@@ -95,6 +95,27 @@ headers, _ = request(
 )
 assert headers["Location"] == f"{origin}/alert-demo?check=1"
 page("/", "Dashboard")
+map_demo = page("/map-demo", "MapDemo")
+assert any(location["name"] == "Mora" and location["state"] == "Far North" for location in map_demo["cameroon"])
+nigerian_pilot = map_demo["nigeria"]["locations"]
+nigeria_props = page("/?country=nigeria", "Dashboard")
+assert set(nigeria_props) == {"errors", "country", "mapDistricts", "boundarySource", "stats"}
+assert nigeria_props["stats"] == {"total_districts": 14, "total_states": 4}
+nigerian_dashboard = nigeria_props["mapDistricts"]
+for location in nigerian_pilot + nigerian_dashboard:
+    assert set(location) == {"id", "grid3Code", "name", "state", "lat", "lng"}
+assert len(nigerian_pilot) == len({location["id"] for location in nigerian_pilot}) == 14
+location_fields = ("id", "name", "state", "lat", "lng")
+assert {tuple(location[key] for key in location_fields) for location in nigerian_pilot} == {
+    tuple(location[key] for key in location_fields) for location in nigerian_dashboard
+}
+assert {state: [location["name"] for location in nigerian_pilot if location["state"] == state]
+        for state in {location["state"] for location in nigerian_pilot}} == {
+    "Borno": ["Jere", "Maiduguri", "Monguno"],
+    "Jigawa": ["Birniwa", "Guri", "Jahun", "Ringim"],
+    "Kaduna": ["Chikun", "Igabi", "Kaduna North", "Kaduna South"],
+    "Kano": ["Dala", "Fagge", "Kano Municipal"],
+}
 assert any(cookie.name == "XSRF-TOKEN" and cookie.secure for cookie in cookies)
 assert any(
     cookie.name.endswith("-session")

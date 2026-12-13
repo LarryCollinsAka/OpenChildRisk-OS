@@ -56,7 +56,7 @@ Use PHP 8.3 with Composer 2, PDO SQLite for tests and PDO PostgreSQL for applica
 
 The Phase 1 baseline passed 14 PHPUnit tests with 304 assertions, live Python integration, Vite build, HTTPS and browser checks, 58 migrations, idempotent pilot reseeding and four PostgreSQL conflict assignment checks. Five HTTPS API cases used a disposable token fixture. These results establish software behavior for the tested revision only.
 
-[Private staging preparation](docs/STAGING.md) uses a separate loopback-only Nginx and PHP-FPM stack. Runtime verification and dependency review are pending. This configuration is independent of the six-service local rehearsal.
+[Private staging preparation](docs/STAGING.md) uses a separate loopback-only Nginx and PHP-FPM stack. The frontend build passed after targeted npm updates. Full runtime verification is pending. This configuration is independent of the six-service local rehearsal.
 
 Start with [local TLS](docs/VERIFY-LOCAL-TLS.md), [isolated Compose verification](docs/VERIFY-PRODUCTION-COMPOSE.md), [backup and restore](docs/VERIFY-DEMO-BACKUP.md) and [rollback](docs/VERIFY-RELEASE-ROLLBACK.md). These rehearsals do not establish a live deployment.
 

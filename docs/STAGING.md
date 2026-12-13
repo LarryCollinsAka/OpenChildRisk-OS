@@ -154,17 +154,15 @@ After renewal run `"${dc[@]}" exec -T nginx nginx -t`, then `"${dc[@]}" exec -T 
 
 ## Frontend dependency review
 
-A lockfile-only npm audit during preparation reported six affected development packages (two critical, four high). The separate audit with development dependencies omitted reported zero. These are package-level severity totals. Several advisories overlap or propagate through parents. Audit results change as advisories are published.
+The updated lockfile resolves the six development findings in concurrently, shell-quote, nanoid, postcss, source-map-js and Vite. Node 24 passed a clean script-disabled install and production build. Both full and production-only npm audits returned zero findings at verification time. Repeat from `services/app-laravel` in an isolated build directory before release.
 
-| Locked package | Highest severity | Exposure and action |
-| --- | --- | --- |
-| concurrently 9.2.1 | Critical | Inherits shell-quote through local development orchestration. Verify the resolved child and test the development script. |
-| shell-quote 1.8.3 | Critical | [Quoting](https://github.com/advisories/GHSA-w7jw-789q-3m8p) and [parsing](https://github.com/advisories/GHSA-395f-4hp3-45gv). Avoid untrusted command input. Evaluate a compatible version above 1.8.4. |
-| nanoid 3.3.12 | High | [Invalid generator sizes](https://github.com/advisories/GHSA-2v37-7h3g-55p8). Evaluate 3.3.18 or later within the supported major. |
-| postcss 8.5.14 | High | [Source-map file handling](https://github.com/advisories/GHSA-r28c-9q8g-f849) and [follow-up](https://github.com/advisories/GHSA-fxqj-rqcc-2cmp). Test a compatible release above 8.5.22 with Tailwind. |
-| source-map-js 1.2.1 | High | [Indexed source-map processing](https://github.com/advisories/GHSA-68fv-2mgg-jv7q). Evaluate 1.2.2 or later and verify source-map output. |
-| vite 8.0.11 | High | [Editor integration](https://github.com/advisories/GHSA-587h-7wmj-h5pm) and development server issues. Keep development servers private. Review a compatible version above 8.1.5 with Node, React and Laravel plugins. |
+```sh
+npm audit --package-lock-only
+npm audit --package-lock-only --omit=dev
+npm ci --ignore-scripts --no-audit --no-fund
+npm run build
+```
 
-Use only trusted inputs and a secret-free build context. Build dependencies execute before assets ship. The production-only audit does not clear the builder, compiled assets, Composer packages, Python stack or OS images. Separately review targeted lockfile changes, audit again and test clean builds, HMR, CSS, Inertia navigation and browser regression. Do not force automatic upgrades.
+Use only trusted inputs and a secret-free build context. Build dependencies execute before assets ship. The production-only audit does not clear the builder, compiled assets, Composer packages, Python stack or OS images. Check CSS and Inertia navigation over staging HTTPS. Defer development server hot reload checks and bundle size tuning until needed.
 
 The staging Dockerfile specifies PHP 8.3, Composer 2.9, Node 24, PECL Redis 6.2.0 and Nginx 1.27. Base tags and Alpine packages can move. Review support and security status, especially the inherited Nginx line and Python pins, before exposure. Pin approved per-architecture digests for all build stages, Python, PostGIS and Redis. Record dependency lock hashes and image provenance. A Git tag alone cannot reproduce an image.

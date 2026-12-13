@@ -13,7 +13,8 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Added a standalone five-service staging configuration, PHP-FPM and TLS edge images, role bootstrap and runtime grants, and a [rehearsal checklist](docs/STAGING.md). Runtime verification is pending.
 - Separated explicit local user fixtures from staging-only operator provisioning, removed credential printing and added a staging warning. Local walkthroughs now require fixture opt-in.
-- Restricted build contexts and updated the production rehearsal Redis startup and health probe. No application dependency lockfiles changed.
+- Restricted build contexts and updated the production rehearsal Redis startup and health probe.
+- Updated the frontend lockfile within existing major versions to address two critical and four high development dependency findings.
 
 ### Phase 1
 

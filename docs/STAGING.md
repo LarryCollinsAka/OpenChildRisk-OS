@@ -6,7 +6,7 @@
 
 Use a separate Ubuntu 24.04 LTS x86-64 host and staging hostname. Compare London and Frankfurt latency from intended test locations and resolve data residency before selecting a region. Keep any future production environment on separate infrastructure with independent credentials, data, backups and scientific approval.
 
-Only Nginx publishes a port, **127.0.0.1:443**. Use an authenticated SSH tunnel from an authorized workstation or a separately reviewed private gateway. No public HTTP listener or redirect exists here. Nginx serves the built Vite assets and sends only the dashboard, health, map and demo paths to the fixed Laravel front controller over FastCGI. Admin, API and raw scoring paths stay outside this surface. The application framework's authenticated conflict-provider routes still need a dedicated permission and organization-isolation review. Do not enable them through another proxy.
+Only Nginx publishes a port, **127.0.0.1:443**. Use an authenticated SSH tunnel from an authorized workstation or a separately reviewed private gateway. No public HTTP listener or redirect exists here. Nginx serves the built Vite assets and sends only the dashboard, health, map and demo paths to the fixed Laravel front controller over FastCGI. Admin, API and raw scoring paths stay outside this surface. Laravel also blocks all six conflict-provider routes in staging. Elsewhere, only an active platform user with a global web Platform Super Admin role and global assignment can manage these shared providers. Organization roles grant no access. Defer delegated administration until ownership rules are defined.
 
 | Service | Staging configuration | Memory ceiling |
 | --- | --- | --- |

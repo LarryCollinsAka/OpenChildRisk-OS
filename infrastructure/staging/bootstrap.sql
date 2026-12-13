@@ -19,6 +19,19 @@ REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 GRANT USAGE, CREATE ON SCHEMA public TO ocr_migrator;
 GRANT USAGE ON SCHEMA public TO ocr_runtime, ocr_backup;
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO ocr_backup;
+-- The PostGIS image preloads optional extensions with data included by pg_dump.
+DO $$
+BEGIN
+    IF EXISTS (SELECT FROM pg_extension WHERE extname = 'postgis_tiger_geocoder') THEN
+        GRANT USAGE ON SCHEMA tiger TO ocr_backup;
+        GRANT SELECT ON tiger.geocode_settings, tiger.pagc_gaz, tiger.pagc_lex, tiger.pagc_rules TO ocr_backup;
+    END IF;
+    IF EXISTS (SELECT FROM pg_extension WHERE extname = 'postgis_topology') THEN
+        GRANT USAGE ON SCHEMA topology TO ocr_backup;
+        GRANT SELECT ON topology.topology, topology.layer TO ocr_backup;
+        GRANT SELECT ON SEQUENCE topology.topology_id_seq TO ocr_backup;
+    END IF;
+END $$;
 ALTER DEFAULT PRIVILEGES FOR ROLE ocr_migrator IN SCHEMA public
     GRANT SELECT ON TABLES TO ocr_backup;
 ALTER DEFAULT PRIVILEGES FOR ROLE ocr_migrator IN SCHEMA public

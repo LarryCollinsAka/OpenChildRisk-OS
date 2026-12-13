@@ -1,6 +1,13 @@
 # Private DigitalOcean staging
 
-**Preparation only.** The [standalone Compose file](../docker-compose.staging.yml) needs a full isolated rehearsal. These are future operator steps, not evidence that a server exists. Use synthetic scenarios and non-sensitive reference geography only. No live feeds, individual records, provider keys, public API clients, field notifications or operational decisions. See [research limitations](RISK_ENGINE.md).
+**Local rehearsal only.** The [standalone Compose file](../docker-compose.staging.yml) has been exercised locally over HTTPS. Hosting requires separate approval. Use synthetic scenarios and non-sensitive reference geography only. No live feeds, individual records, provider keys, public API clients, field notifications or operational decisions. See [research limitations](RISK_ENGINE.md).
+
+## Local verification scope
+
+- The five services ran without MinIO. The disabled demo hid the pilot routes. With the demo enabled, an authenticated Mora simulation reached Python and a Nigerian alert request returned 422. The restored database contained one simulated score and one alert, both for Mora. The dashboard excluded that simulation from district assessments.
+- Chromium checked the 11 Cameroon rows and all 14 Nigerian selections against the application. At widths of 320, 360, 390 and 414 CSS pixels the Mora and Jere popups cleared the zoom controls. The Mora popup used a browser-only score to exercise the assessed state. The database remained unchanged.
+- A full backup as `ocr_backup` restored into an empty database on the same isolated PostgreSQL instance. Counts and content digests matched across 62 public tables before rotation of the test operator password. After restarting the five services the operator reopened the original alert from the restored database.
+- This exercise reused the original images and cluster roles. Before inviting testers, verify the exact release and dependency provenance, external access restrictions, certificate renewal, encrypted off-host recovery on a fresh cluster and rollback. Scientific validation remains separate.
 
 ## Design and capacity
 
@@ -30,7 +37,7 @@ The dashboard, Leaflet map and database-backed alert flow have no identified Min
 
 ## Configuration and secrets
 
-Copy the [blank template](../.env.staging.example) to a private file outside Git. Restrict it and its parent directory. Use a clean shell without inherited overrides. Compose shell variables take precedence over the file. No service reads the root development dotenv file.
+Copy the [blank template](../.env.staging.example) to a private file outside Git. Restrict it and its parent directory. Keep the configuration, secrets, TLS files and bind-mounted release files on durable storage. If any disappear, stop and verify the original volume and restore the files before recreating affected services. Never initialize a replacement database as a shortcut. Use a clean shell without inherited overrides. Compose shell variables take precedence over the file. No service reads the root development dotenv file.
 
 | Input | Consumer and meaning |
 | --- | --- |
@@ -85,7 +92,7 @@ Acquire the reviewed PostgreSQL and Redis images separately if missing. Record a
 "${dc[@]}" exec postgres psql -X -U ocr_admin -d ocr_staging -f /bootstrap.sql
 ```
 
-The [bootstrap](../infrastructure/staging/bootstrap.sql) expects a TTY. It creates extensions and restricted login roles. Supply the migration, runtime and backup secrets respectively at the hidden password prompts. Verify each login over TCP including rejection of an incorrect password. Local socket trust alone does not prove authentication. If interrupted after the transaction commits, inspect the role state and complete missing password prompts with psql's interactive password command. Never rerun initial provisioning blindly.
+The [bootstrap](../infrastructure/staging/bootstrap.sql) expects a TTY. It creates extensions and restricted login roles. Supply the migration, runtime and backup secrets respectively at the hidden password prompts. Verify each login from the Compose network using `psql -h postgres` with the intended database and role. Check rejection of an incorrect password. A socket or loopback connection inside the database container can use trust authentication. If interrupted after the transaction commits, inspect the role state and complete missing password prompts with psql's interactive password command. Never rerun initial provisioning blindly.
 
 Use a short-lived migration container only after verifying the host credential file exists. Keep the normal FPM service on ocr_runtime.
 
@@ -99,7 +106,7 @@ migration=("${dc[@]}" run --rm --no-deps --pull never -T -e DB_USERNAME=ocr_migr
 "${dc[@]}" exec -T postgres psql -X -U ocr_admin -d ocr_staging -f /runtime.sql
 ```
 
-Verify 58 migrations for this baseline, 11 Cameroon and 14 inactive Nigerian pilot districts, and zero users. General fixture imports are single-use. Never replay them as an update. [Runtime grants](../infrastructure/staging/runtime.sql) allow selected reads and writes to scores and alerts only. Test the data source count with column-scoped privileges. Confirm runtime cannot change schema, grant privileges, read provider credentials or provision users. The backup role reads the current schema and future migrator tables and sequences. Test a full dump. Keep administrator and migration credentials out of long-running app containers.
+Verify 58 migrations for this baseline, 11 Cameroon and 14 inactive Nigerian pilot districts, and zero users. General fixture imports are single-use. Never replay them as an update. [Runtime grants](../infrastructure/staging/runtime.sql) allow selected reads and writes to scores and alerts only. Test the data source count with column-scoped privileges. Confirm runtime cannot change schema, grant privileges, read provider credentials or provision users. The backup role reads the current schema and future migrator tables and sequences. The backup role also reads the optional Tiger geocoder and topology configuration tables and topology sequence required by pg_dump. For an existing cluster missing these permissions, review and apply only the extension grant block in the bootstrap as administrator. Test a full dump and restore before relying on it. Keep administrator and migration credentials out of long-running app containers.
 
 ### Optional operator
 
@@ -109,7 +116,7 @@ Only after separate approval to provision an account, generate a unique random 6
 "${migration[@]}" staging:provision-operator --authorize < /etc/ocr-staging/operator.secret
 ```
 
-The command refuses an existing user population. The only account is `operator@example.invalid` with the Cameroon fixture organization's direct web `create_alerts` permission, no administrative role and notifications off. Retain its credential only in an approved vault. Do not mount the operator secret into services. Verify no secrets appear in logs. The demo access flag is separate. Enabling it never authorizes account creation. Disable access and invalidate sessions before account replacement or revocation.
+The command refuses an existing user population. The only account is `operator@example.invalid` with the Cameroon fixture organization's direct web `create_alerts` permission, no administrative role and notifications off. Retain its credential only in an approved vault. Do not mount the operator secret into services. Verify no secrets appear in logs. The demo access flag is separate. Enabling it never authorizes account creation. Disable access and invalidate sessions before account replacement or revocation. Match the release’s Laravel hashing settings when rotating a password or restoring an account. If the hash requires an upgrade, Laravel may try to update the user during login. The runtime role cannot perform that write. Upgrade hashes through an approved maintenance process.
 
 ## Start and verify
 

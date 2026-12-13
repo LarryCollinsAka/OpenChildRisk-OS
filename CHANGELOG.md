@@ -11,12 +11,15 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Dashboard presentation
 
+- Aligned the Cameroon snapshot with the map, including unavailable assessments. Labelled district population and sample severity, with orange for High and yellow for Medium. Adjusted mobile popups to clear the map controls.
+
 - Aligned the Cameroon and Northern Nigeria summaries, map frames and responsive panels. Nigeria now links map selection, state-grouped LGA buttons and GRID3 details without scoring or alerts.
 - Labelled Cameroon sample panels and removed placeholder account and deployment status labels from both dashboards.
 
 ### Private staging preparation
 
-- Added a standalone five-service staging configuration, PHP-FPM and TLS edge images, role bootstrap and runtime grants, and a [rehearsal checklist](docs/STAGING.md). Runtime verification is pending.
+- Added a standalone five-service staging configuration, PHP-FPM and TLS edge images, role bootstrap and runtime grants, and a [rehearsal checklist](docs/STAGING.md). Local HTTPS checks covered the dashboard, saved alert and recovery flow.
+- Made Python sources readable by the unprivileged staging worker and granted the backup role read access to the PostGIS extension data required for a full dump.
 - Separated explicit local user fixtures from staging-only operator provisioning, removed credential printing and added a staging warning. Local walkthroughs now require fixture opt-in.
 - Restricted build contexts and updated the production rehearsal Redis startup and health probe.
 - Updated the frontend lockfile within existing major versions to address two critical and four high development dependency findings.

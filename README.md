@@ -8,14 +8,14 @@ OpenChildRisk OS explores how climate, conflict, vulnerability and service acces
 
 ## What works
 
-- The Cameroon dashboard opens at `/`. Eligible active Cameroon districts can participate in assessment. Some dashboard figures are placeholders.
+- The Cameroon dashboard opens at `/`. Eligible active Cameroon districts can participate in assessment. The snapshot and map use the same district assessments. A simulated alert does not change district risk. Sample alerts, facility pins, activity and timestamps are illustrative.
 - With `ALERT_DEMO_ENABLED` unset or false, the Nigeria dashboard, `/map-demo` and `/alert-demo` return 404. With true, the [Cameroon walkthrough](services/app-laravel/README.md) supports authorized, organization-scoped simulation and retrieval.
 - [Northern Nigeria](docs/NORTHERN-NIGERIA-MAP-DEMO.md) shows 14 GRID3 locations across Borno, Jigawa, Kaduna and Kano when enabled. Those records remain excluded from scoring, rainfall ingestion, conflict assignment and alert generation even then. Historical demo records stay stored and outside ordinary views.
 - Laravel protects `GET /api/user` and `POST /api/alerts/generate` with Sanctum. Normal PostgreSQL UUID token issuance is defective. Use the browser demo for controlled evaluation. [Architecture and API boundaries](docs/ARCHITECTURE.md).
 
 ## Dashboard previews
 
-These browser captures use the production frontend with isolated fixture data. Live staging verification is pending. The Cameroon examples are synthetic. Blue on the Nigeria map indicates locations and selection only.
+These screenshots show a local HTTPS rehearsal with a restored synthetic database. Cameroon sample alert severity is separate from district risk. Blue points in Northern Nigeria show representative locations and selection only. Map tiles © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
 
 | Cameroon · District risk and sample alerts | Northern Nigeria · Geography only |
 | --- | --- |
@@ -66,7 +66,7 @@ Use PHP 8.3 with Composer 2, PDO SQLite for tests and PDO PostgreSQL for applica
 
 The Phase 1 baseline passed 14 PHPUnit tests with 304 assertions, live Python integration, Vite build, HTTPS and browser checks, 58 migrations, idempotent pilot reseeding and four PostgreSQL conflict assignment checks. Five HTTPS API cases used a disposable token fixture. These results establish software behavior for the tested revision only.
 
-[Private staging preparation](docs/STAGING.md) uses a separate loopback-only Nginx and PHP-FPM stack. The frontend build passed after targeted npm updates. Full runtime verification is pending. This configuration is independent of the six-service local rehearsal.
+[Private staging preparation](docs/STAGING.md) uses a separate loopback-only Nginx and PHP-FPM stack. Local checks covered the five services, an authenticated Cameroon simulation, geography-only Nigerian navigation, restart and database recovery. Hosting and release approval remain pending. This configuration is independent of the six-service local rehearsal.
 
 Start with [local TLS](docs/VERIFY-LOCAL-TLS.md), [isolated Compose verification](docs/VERIFY-PRODUCTION-COMPOSE.md), [backup and restore](docs/VERIFY-DEMO-BACKUP.md) and [rollback](docs/VERIFY-RELEASE-ROLLBACK.md). These rehearsals do not establish a live deployment.
 

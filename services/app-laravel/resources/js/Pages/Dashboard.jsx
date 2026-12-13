@@ -44,31 +44,31 @@ function CameroonDashboard({ mapDistricts, stats, riskBands }) {
             name: 'Total Districts', 
             value: stats.total_districts.toString(), 
             subtext: 'Far North Region',
-            trend: 'All active',
+            trend: 'Mapped districts',
             icon: MapPin,
             color: 'blue'
         },
         { 
             name: 'Vulnerability Indicators', 
             value: stats.total_indicators.toString(), 
-            subtext: 'Across 9 categories',
-            trend: 'Multi-dimensional',
+            subtext: 'Active indicators',
+            trend: 'In the catalogue',
             icon: TrendingUp,
             color: 'green'
         },
         { 
             name: 'Population Groups', 
             value: stats.total_population_groups.toString(), 
-            subtext: 'Differentiated tracking',
-            trend: 'Vulnerability-weighted',
+            subtext: 'Active groups',
+            trend: 'In the catalogue',
             icon: Activity,
             color: 'purple'
         },
         { 
             name: 'Data Sources', 
             value: stats.total_data_sources.toString(), 
-            subtext: 'Connected sources',
-            trend: 'Real-time ingestion',
+            subtext: 'Active records',
+            trend: 'In the catalogue',
             icon: CheckCircle,
             color: 'orange'
         },
@@ -80,6 +80,10 @@ function CameroonDashboard({ mapDistricts, stats, riskBands }) {
     // Key feature: "WHY" field explains the alert
     // This builds trust in AI-driven risk assessments
     // TODO: Fetch from alerts table when hazard_events are ingested
+    const severityStyles = {
+        High: 'bg-orange-100 text-orange-800 border-orange-200',
+        Medium: 'bg-yellow-100 text-yellow-800 border-yellow-200',
+    }
     const activeAlerts = [
         { 
             district: 'Mora', 
@@ -88,7 +92,6 @@ function CameroonDashboard({ mapDistricts, stats, riskBands }) {
             affected: '12,000 under-5',
             reason: 'Poor sanitation (38%) + recent flooding', // EXPLAINABILITY
             time: '2 hours ago',
-            color: 'bg-red-100 text-red-800 border-red-200'
         },
         { 
             district: 'Makary', 
@@ -97,7 +100,6 @@ function CameroonDashboard({ mapDistricts, stats, riskBands }) {
             affected: '8,500 children',
             reason: 'Heavy rainfall (120mm in 48h)', // EXPLAINABILITY
             time: '5 hours ago',
-            color: 'bg-orange-100 text-orange-800 border-orange-200'
         },
         { 
             district: 'Kousseri', 
@@ -106,7 +108,6 @@ function CameroonDashboard({ mapDistricts, stats, riskBands }) {
             affected: '6,200 under-5',
             reason: 'Low vaccination coverage (54%)', // EXPLAINABILITY
             time: '1 day ago',
-            color: 'bg-yellow-100 text-yellow-800 border-yellow-200'
         },
     ]
 
@@ -118,8 +119,8 @@ function CameroonDashboard({ mapDistricts, stats, riskBands }) {
     // TODO: Query recent changes from audit logs, indicator updates, events
     const recentChanges = [
         { 
-            change: 'Mora district elevated to HIGH risk', 
-            indicator: 'Sanitation dropped to 38%',
+            change: 'Mora cholera watch issued',
+            indicator: 'Sample alert severity · High',
             time: '2 hours ago', 
             icon: AlertCircle, 
             color: 'text-red-600' 
@@ -138,18 +139,6 @@ function CameroonDashboard({ mapDistricts, stats, riskBands }) {
             icon: CheckCircle, 
             color: 'text-green-600' 
         },
-    ]
-
-    // ========================================================================
-    // DISTRICT RISK SNAPSHOT (Compressed Operational View)
-    // ========================================================================
-    // Table format compresses: severity + population + drivers into one view
-    // TODO: Fetch from compound_risk_assessments table
-    const districtRiskSnapshot = [
-        { district: 'Mora', risk: 9.2, population: '12,000', factors: 'Poor WASH + Flood' },
-        { district: 'Makary', risk: 7.8, population: '8,500', factors: 'Heavy rainfall' },
-        { district: 'Kousseri', risk: 6.4, population: '6,200', factors: 'Low vaccination' },
-        { district: 'Yagoua', risk: 4.2, population: '5,800', factors: 'Stable conditions' },
     ]
 
     // ========================================================================
@@ -188,7 +177,7 @@ function CameroonDashboard({ mapDistricts, stats, riskBands }) {
                             Cameroon demonstration · Sample alerts
                         </p>
                         <p className="text-sm text-red-700 mt-1">
-                            Alert severity is separate from map risk. These examples are for demonstration only.
+                            Alert severity is separate from district risk. Alerts, facility pins, activity and update times are examples.
                         </p>
                     </div>
                     <a href="#sample-alerts" className="px-4 py-2 bg-red-600 text-white rounded-lg text-sm font-medium hover:bg-red-700">
@@ -221,18 +210,18 @@ function CameroonDashboard({ mapDistricts, stats, riskBands }) {
                     </div>
                     <div className="p-6 space-y-4">
                         {activeAlerts.map((alert, idx) => (
-                            <div key={idx} className={`border-2 rounded-lg p-4 ${alert.color}`}>
-                                <div className="flex items-start justify-between mb-2">
+                            <div key={idx} className={`border-2 rounded-lg p-4 ${severityStyles[alert.severity]}`}>
+                                <div className="flex flex-wrap items-start justify-between gap-1 mb-2">
                                     <div>
                                         <h4 className="font-semibold">{alert.district}</h4>
                                         <p className="text-sm font-medium">{alert.hazard}</p>
                                     </div>
                                     <span className="px-2 py-1 text-xs font-bold rounded">
-                                        {alert.severity}
+                                        Severity · {alert.severity}
                                     </span>
                                 </div>
                                 <p className="text-sm mb-1">
-                                    <span className="font-medium">Affected:</span> {alert.affected}
+                                    <span className="font-medium">Example affected population:</span> {alert.affected}
                                 </p>
                                 {/* EXPLAINABILITY: Why is this alert triggered? */}
                                 <p className="text-sm mb-2">
@@ -251,7 +240,7 @@ function CameroonDashboard({ mapDistricts, stats, riskBands }) {
             {/* ================================================================ */}
             <div className="bg-white rounded-lg shadow-sm border border-gray-200 mb-6">
                 <div className="px-6 py-4 border-b border-gray-200">
-                    <h3 className="text-lg font-semibold text-gray-900">What Changed Today · Example</h3>
+                    <h3 className="text-lg font-semibold text-gray-900">Recent activity · Example timeline</h3>
                 </div>
                 <div className="p-6">
                     <div className="flow-root">
@@ -298,7 +287,7 @@ function CameroonDashboard({ mapDistricts, stats, riskBands }) {
             {/* Compressed operational view of all districts                     */}
             <div className="bg-white rounded-lg shadow-sm border border-gray-200 mb-6">
                 <div className="px-6 py-4 border-b border-gray-200">
-                    <h3 className="text-lg font-semibold text-gray-900">District Risk Snapshot — Far North Region · Example</h3>
+                    <h3 className="text-lg font-semibold text-gray-900">District Risk Snapshot — Far North Region</h3>
                 </div>
                 <div className="overflow-x-auto">
                     <table className="min-w-full divide-y divide-gray-200">
@@ -307,26 +296,27 @@ function CameroonDashboard({ mapDistricts, stats, riskBands }) {
                                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">District</th>
                                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Risk Score</th>
                                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
-                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Vulnerable Children</th>
+                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">District population</th>
                                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Key Factors</th>
                             </tr>
                         </thead>
                         <tbody className="bg-white divide-y divide-gray-200">
-                            {districtRiskSnapshot.map((district) => {
-                                const status = riskBands.find(band => district.risk >= band.minimum).status
+                            {mapDistricts.map((district) => {
+                                const status = district.status
                                 const statusColors = {
                                     'Critical': 'bg-red-100 text-red-800',
                                     'High': 'bg-orange-100 text-orange-800',
                                     'Medium': 'bg-yellow-100 text-yellow-800',
                                     'Low': 'bg-green-100 text-green-800',
+                                    'No data': 'bg-gray-100 text-gray-800',
                                 }
                                 return (
-                                    <tr key={district.district} className="hover:bg-gray-50">
+                                    <tr key={district.id} className="hover:bg-gray-50">
                                         <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                                            {district.district}
+                                            {district.name}
                                         </td>
                                         <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900">
-                                            {district.risk}
+                                            {district.risk ?? 'Unavailable'}
                                         </td>
                                         <td className="px-6 py-4 whitespace-nowrap">
                                             <span className={`px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-full ${statusColors[status]}`}>
@@ -353,7 +343,7 @@ function CameroonDashboard({ mapDistricts, stats, riskBands }) {
             {/* Shows when data sources were last updated                        */}
             <div className="bg-white rounded-lg shadow-sm border border-gray-200">
                 <div className="px-6 py-4 border-b border-gray-200">
-                    <h3 className="text-lg font-semibold text-gray-900">Data Freshness · Example</h3>
+                    <h3 className="text-lg font-semibold text-gray-900">Data freshness · Example timestamps</h3>
                 </div>
                 <div className="p-6">
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-4">

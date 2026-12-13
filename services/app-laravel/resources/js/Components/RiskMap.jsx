@@ -92,7 +92,7 @@ export default function RiskMap({ districts, facilities, pilot = false, selected
                                 weight: 2,
                             }}
                         >
-                            <Popup maxWidth={pilot ? 220 : 300}>
+                            <Popup maxWidth={220} maxHeight={250} autoPanPaddingTopLeft={[8, 84]}>
                                 <div className="p-2">
                                     <h3 className="font-bold text-lg mb-2">{district.name}</h3>
                                     <div className="space-y-1 text-sm">
@@ -108,7 +108,7 @@ export default function RiskMap({ districts, facilities, pilot = false, selected
                                                     {district.risk == null ? 'Unavailable' : `${district.risk}/10`}
                                                 </p>
                                                 <p><span className="font-semibold">Status:</span> {district.status}</p>
-                                                <p><span className="font-semibold">Vulnerable Children:</span> {district.population ?? 'Unavailable'}</p>
+                                                <p><span className="font-semibold">District population:</span> {district.population ?? 'Unavailable'}</p>
                                                 <p><span className="font-semibold">Key Factors:</span> {district.factors}</p>
                                             </>
                                         )}
@@ -124,11 +124,11 @@ export default function RiskMap({ districts, facilities, pilot = false, selected
                             key={facility.name}
                             position={[facility.lat, facility.lng]}
                         >
-                            <Popup>
+                            <Popup maxWidth={220} autoPanPaddingTopLeft={[8, 84]}>
                                 <div className="p-2">
                                     <h3 className="font-bold">{facility.name}</h3>
                                     <p className="text-sm">{facility.type}</p>
-                                    <p className="text-xs text-gray-600 mt-1">{facility.status}</p>
+                                    <p className="text-xs text-gray-600 mt-1">Example status · {facility.status}</p>
                                 </div>
                             </Popup>
                         </Marker>

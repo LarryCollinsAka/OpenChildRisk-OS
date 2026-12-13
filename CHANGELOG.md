@@ -18,6 +18,8 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Private staging preparation
 
+- Disabled automatic password rehashing on staging login to prevent denied user updates from logging password hashes. Password upgrades require maintenance.
+
 - Added a standalone five-service staging configuration, PHP-FPM and TLS edge images, role bootstrap and runtime grants, and a [rehearsal checklist](docs/STAGING.md). Local HTTPS checks covered the dashboard, saved alert and recovery flow.
 - Made Python sources readable by the unprivileged staging worker and granted the backup role read access to the PostGIS extension data required for a full dump.
 - Separated explicit local user fixtures from staging-only operator provisioning, removed credential printing and added a staging warning. Local walkthroughs now require fixture opt-in.

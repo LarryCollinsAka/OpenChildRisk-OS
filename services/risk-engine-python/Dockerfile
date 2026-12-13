@@ -19,8 +19,8 @@ COPY requirements.txt .
 # No cache to keep image size small
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy all application code
-COPY . .
+# Keep source readable by the unprivileged staging worker even with a private build directory.
+COPY --chmod=u=rwX,go=rX . .
 
 # Expose port 8001
 # Laravel communicates with this service on this port

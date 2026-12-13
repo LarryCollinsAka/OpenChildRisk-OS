@@ -9,6 +9,11 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Dashboard presentation
+
+- Aligned the Cameroon and Northern Nigeria summaries, map frames and responsive panels. Nigeria now links map selection, state-grouped LGA buttons and GRID3 details without scoring or alerts.
+- Labelled Cameroon sample panels and removed placeholder account and deployment status labels from both dashboards.
+
 ### Private staging preparation
 
 - Added a standalone five-service staging configuration, PHP-FPM and TLS edge images, role bootstrap and runtime grants, and a [rehearsal checklist](docs/STAGING.md). Runtime verification is pending.

@@ -11,6 +11,8 @@ The pilot map opens on Cameroon. The Nigeria dashboard and pilot map share 14 se
 
 The First Schedule lists each LGA under the state shown. The demo points were derived with PostGIS `ST_PointOnSurface` from the corresponding GRID3 administrative level 2 polygons in EPSG:4326. Each point rounded to six decimal places was checked with `ST_Contains` against its source polygon. The pins represent locations within the LGAs. The boundary layer credits eHealth Africa and Proxy Logics (2020) for GRID3. The basemap is OpenStreetMap. [Constitution of Nigeria, First Schedule](https://lawsofnigeria.placng.org/laws/C23.pdf#page=134), [GRID3 polygon layer](https://services3.arcgis.com/BU6Aadhn6tbBEdyk/ArcGIS/rest/services/NGA_LGA_Boundaries_2/FeatureServer/0).
 
+On the dashboard, select **Nigeria** in the country menu. The four cards count LGAs by state. Choose a blue marker, a named LGA button or **Find an LGA on the map** to see the selected point, GRID3 identifier and coordinates. **All locations** clears the selection and fits the map to the pilot. Switching back to Cameroon clears the selection too. The blue shades distinguish selection only. The points do not outline LGA boundaries.
+
 ## Run the walkthrough
 
 1. Set up the root environment file and application key. Use a fresh isolated local database. The following commands start a new stack and explicitly authorize local fixture users for the sign-in walkthrough. Skip the last command for map-only review. [README quick start](../README.md#quick-start).

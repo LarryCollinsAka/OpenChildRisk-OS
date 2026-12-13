@@ -13,6 +13,16 @@ OpenChildRisk OS explores how climate, conflict, vulnerability and service acces
 - [Northern Nigeria](docs/NORTHERN-NIGERIA-MAP-DEMO.md) shows 14 GRID3 locations across Borno, Jigawa, Kaduna and Kano when enabled. Those records remain excluded from scoring, rainfall ingestion, conflict assignment and alert generation even then. Historical demo records stay stored and outside ordinary views.
 - Laravel protects `GET /api/user` and `POST /api/alerts/generate` with Sanctum. Normal PostgreSQL UUID token issuance is defective. Use the browser demo for controlled evaluation. [Architecture and API boundaries](docs/ARCHITECTURE.md).
 
+## Dashboard previews
+
+These browser captures use the production frontend with isolated fixture data. Live staging verification is pending. The Cameroon examples are synthetic. Blue on the Nigeria map indicates locations and selection only.
+
+| Cameroon · District risk and sample alerts | Northern Nigeria · Geography only |
+| --- | --- |
+| [![Cameroon dashboard with a risk legend and sample alerts](docs/screenshots/cameroon-dashboard.png)](docs/screenshots/cameroon-dashboard.png) | [![Nigeria dashboard with four state summaries and 14 selectable LGAs](docs/screenshots/nigeria-dashboard.png)](docs/screenshots/nigeria-dashboard.png) |
+
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). See [pilot geography and credits](docs/NORTHERN-NIGERIA-MAP-DEMO.md).
+
 ## Repository and stack
 
 | Path | Role |

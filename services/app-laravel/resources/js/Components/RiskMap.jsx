@@ -3,7 +3,6 @@ import { useEffect, useRef } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { riskColors } from './riskColors'
-import { groupByState } from './demoCountry'
 
 // Fix Leaflet default icon issue with Vite
 delete L.Icon.Default.prototype._getIconUrl
@@ -13,10 +12,10 @@ L.Icon.Default.mergeOptions({
     shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png',
 })
 
-function FitPilotLocations({ districts }) {
+function FitPilotLocations({ districts, showAll }) {
     const map = useMap()
     useEffect(() => {
-        if (!districts.length) return
+        if (!districts.length || !showAll) return
 
         const bounds = districts.map(district => [district.lat, district.lng])
         const container = map.getContainer()
@@ -31,34 +30,30 @@ function FitPilotLocations({ districts }) {
         observer.observe(container)
 
         return () => observer.disconnect()
-    }, [districts, map])
+    }, [districts, map, showAll])
 
     return null
 }
 
-export default function RiskMap({ districts, facilities, pilot = false }) {
+export default function RiskMap({ districts, facilities, pilot = false, selectedId, onSelect }) {
     const center = [10.5, 14.5]
     const zoom = 8
     const RiskMarker = pilot ? CircleMarker : Circle
     const pilotMarkers = useRef(new Map())
+
+    useEffect(() => {
+        if (!pilot) return
+        const marker = pilotMarkers.current.get(selectedId)
+        if (marker) {
+            marker.bringToFront()
+            marker.openPopup()
+        } else {
+            pilotMarkers.current.forEach(point => point.closePopup())
+        }
+    }, [pilot, selectedId])
+
     return (
         <div className="flex h-full w-full flex-col gap-2">
-            {pilot && (
-                <label className="flex flex-wrap items-center gap-2 text-sm font-medium text-gray-700">
-                    Find an LGA on the map
-                    <select value="" className="max-w-full rounded-md border border-gray-300 bg-white px-2 py-1"
-                        onChange={event => pilotMarkers.current.get(event.target.value)?.openPopup()}>
-                        <option value="">Select an LGA</option>
-                        {[...groupByState(districts)].map(([state, locations]) => (
-                            <optgroup key={state} label={state}>
-                                {locations.map(location => (
-                                    <option key={location.id} value={location.id}>{location.name}</option>
-                                ))}
-                            </optgroup>
-                        ))}
-                    </select>
-                </label>
-            )}
             <div className="isolate min-h-0 flex-1 overflow-hidden rounded-lg border-2 border-gray-200">
                 <MapContainer
                     center={center}
@@ -66,13 +61,14 @@ export default function RiskMap({ districts, facilities, pilot = false }) {
                     style={{ height: '100%', width: '100%' }}
                     scrollWheelZoom={true}
                     zoomAnimation={!pilot}
+                    fadeAnimation={!pilot}
                 >
                     <TileLayer
                         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
                         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                     />
 
-                    {pilot && <FitPilotLocations districts={districts} />}
+                    {pilot && <FitPilotLocations districts={districts} showAll={!selectedId} />}
 
                     {/* District Risk Circles */}
                     {districts.map((district) => (
@@ -86,16 +82,17 @@ export default function RiskMap({ districts, facilities, pilot = false }) {
                                 }
                             } : undefined}
                             center={[district.lat, district.lng]}
-                            radius={pilot ? 7 : (district.risk ?? 0) * 3000}
+                            eventHandlers={pilot ? { click: () => onSelect(district.id) } : undefined}
+                            radius={pilot ? (selectedId === district.id ? 10 : 7) : (district.risk ?? 0) * 3000}
                             className={pilot ? `pilot-lga-marker pilot-lga-${district.id}` : undefined}
                             pathOptions={{
-                                fillColor: pilot ? '#60a5fa' : riskColors[district.status],
+                                fillColor: pilot ? (selectedId === district.id ? '#1e3a8a' : '#60a5fa') : riskColors[district.status],
                                 fillOpacity: pilot ? 0.75 : 0.4,
-                                color: pilot ? '#1d4ed8' : riskColors[district.status],
+                                color: pilot ? (selectedId === district.id ? '#93c5fd' : '#1d4ed8') : riskColors[district.status],
                                 weight: 2,
                             }}
                         >
-                            <Popup maxWidth={pilot ? 220 : 300}>
+                            <Popup maxWidth={220} maxHeight={250} autoPanPaddingTopLeft={[8, 84]}>
                                 <div className="p-2">
                                     <h3 className="font-bold text-lg mb-2">{district.name}</h3>
                                     <div className="space-y-1 text-sm">
@@ -111,7 +108,7 @@ export default function RiskMap({ districts, facilities, pilot = false }) {
                                                     {district.risk == null ? 'Unavailable' : `${district.risk}/10`}
                                                 </p>
                                                 <p><span className="font-semibold">Status:</span> {district.status}</p>
-                                                <p><span className="font-semibold">Vulnerable Children:</span> {district.population ?? 'Unavailable'}</p>
+                                                <p><span className="font-semibold">District population:</span> {district.population ?? 'Unavailable'}</p>
                                                 <p><span className="font-semibold">Key Factors:</span> {district.factors}</p>
                                             </>
                                         )}
@@ -127,11 +124,11 @@ export default function RiskMap({ districts, facilities, pilot = false }) {
                             key={facility.name}
                             position={[facility.lat, facility.lng]}
                         >
-                            <Popup>
+                            <Popup maxWidth={220} autoPanPaddingTopLeft={[8, 84]}>
                                 <div className="p-2">
                                     <h3 className="font-bold">{facility.name}</h3>
                                     <p className="text-sm">{facility.type}</p>
-                                    <p className="text-xs text-gray-600 mt-1">{facility.status}</p>
+                                    <p className="text-xs text-gray-600 mt-1">Example status · {facility.status}</p>
                                 </div>
                             </Popup>
                         </Marker>

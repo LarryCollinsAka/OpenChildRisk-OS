@@ -1,32 +1,5 @@
-# Field Operations Guide
+# Field operations concept
 
-## For Community Health Workers
+The proposed workflow is to receive a reviewed alert, acknowledge receipt, assess local conditions and record outcomes. SMS, WhatsApp, mobile delivery and closed-loop reporting are future goals. No field response protocol is approved here.
 
-### Receiving Alerts
-
-Alerts arrive via:
-- SMS
-- WhatsApp
-- Mobile app notification
-
-### Alert Format
-⚠️ HIGH RISK: Flood in Mora
-- 12,000 under-5 children affected
-- 3,200 children with disabilities
-- Cholera risk: HIGH (poor WASH)
-### Actions:
-- Distribute ORS packets
-- Check water sources
-- Report cases immediately
-- Contact: Dr. Marie (222-231-300)
-
-### Responding to Alerts
-
-1. Acknowledge receipt
-2. Assess local situation
-3. Take recommended actions
-4. Report outcomes
-
-### Recording Outcomes
-
-[How to log interventions]
+Use the [browser simulation](../services/app-laravel/README.md) with synthetic data only. Never dispatch staff or supplies from example scores. See [limitations](RISK_ENGINE.md).

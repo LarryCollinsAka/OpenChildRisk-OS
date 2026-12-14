@@ -1,0 +1,41 @@
+# Only the front controller executes PHP. The edge image contains static files only.
+server {
+    listen 443 ssl default_server;
+    server_name ${TLS_HOST};
+    ssl_certificate /etc/nginx/tls/fullchain.pem;
+    ssl_certificate_key /etc/nginx/tls/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    server_tokens off;
+    root /srv/public;
+    client_max_body_size 1m;
+    access_log off;
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options DENY always;
+    add_header Referrer-Policy no-referrer always;
+    add_header X-Robots-Tag "noindex, nofollow" always;
+
+    location /build/ { try_files $uri =404; }
+    location = /favicon.ico { try_files $uri =404; }
+    location = /robots.txt { try_files $uri =404; }
+
+    location ~ ^/(up|map-demo|alert-demo(/[a-zA-Z0-9-]+)?)?$ {
+        include fastcgi_params;
+        fastcgi_pass_request_headers off;
+        fastcgi_param SCRIPT_FILENAME /var/www/html/public/index.php;
+        fastcgi_param HTTP_HOST ${TLS_HOST};
+        fastcgi_param HTTP_COOKIE $http_cookie;
+        fastcgi_param HTTP_USER_AGENT $http_user_agent;
+        fastcgi_param HTTP_ACCEPT $http_accept;
+        fastcgi_param HTTP_X_REQUESTED_WITH $http_x_requested_with;
+        fastcgi_param HTTP_X_INERTIA $http_x_inertia;
+        fastcgi_param HTTP_X_INERTIA_VERSION $http_x_inertia_version;
+        fastcgi_param HTTP_X_XSRF_TOKEN $http_x_xsrf_token;
+        fastcgi_param HTTP_X_CSRF_TOKEN $http_x_csrf_token;
+        fastcgi_param HTTP_REFERER $http_referer;
+        fastcgi_param HTTP_ORIGIN $http_origin;
+        fastcgi_param HTTP_SEC_FETCH_SITE $http_sec_fetch_site;
+        fastcgi_read_timeout 65s;
+        fastcgi_pass app:9000;
+    }
+    location / { return 404; }
+}

@@ -115,7 +115,7 @@ trap cleanup EXIT
 app=("${compose[@]}" exec -T app php artisan)
 "${app[@]}" migrate --force --no-interaction
 printf 'Seeding demo data, including the geography catalog.\n'
-"${app[@]}" db:seed --force --quiet --no-interaction
+"${compose[@]}" exec -T -e APP_ENV=testing -e OCR_ALLOW_LOCAL_USERS=1 app php artisan db:seed --force --quiet --no-interaction
 
 check_stack() {
     local stage=$1

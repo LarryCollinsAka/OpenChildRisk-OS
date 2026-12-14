@@ -12,6 +12,15 @@ class UserSeeder extends Seeder
 {
     public function run(): void
     {
+        // Never provision known fixtures just because the dashboard is enabled.
+        if (! app()->environment('local', 'testing')
+            || ! in_array(getenv('APP_ENV'), [false, 'local', 'testing'], true)
+            || getenv('OCR_ALLOW_LOCAL_USERS') !== '1') {
+            $this->command->info('Local fixture accounts skipped.');
+
+            return;
+        }
+
         // Get references
         $unicef = DB::table('organizations')->where('code', 'UNICEF-CM')->first();
         $english = DB::table('languages')->where('code', 'en')->first();
@@ -124,24 +133,6 @@ class UserSeeder extends Seeder
             'organization_id' => $unicef->id,
         ]);
 
-        $this->command->info('✔ Created 3 users (1 platform, 2 organization)');
-        $this->command->info('');
-        $this->command->info('LOGIN CREDENTIALS:');
-        $this->command->info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-        $this->command->info('Platform Admin:');
-        $this->command->info('  Email: admin@openchildrisk.org');
-        $this->command->info('  Password: password');
-        $this->command->info('  Type: platform');
-        $this->command->info('');
-        $this->command->info('Organization Executive (UNICEF):');
-        $this->command->info('  Email: marie.dubois@unicef.org');
-        $this->command->info('  Password: password');
-        $this->command->info('  Type: organization');
-        $this->command->info('');
-        $this->command->info('Field Officer (UNICEF):');
-        $this->command->info('  Email: ibrahim.mahamat@unicef.org');
-        $this->command->info('  Password: password');
-        $this->command->info('  Type: organization');
-        $this->command->info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+        $this->command->info('Local fixture accounts created.');
     }
 }

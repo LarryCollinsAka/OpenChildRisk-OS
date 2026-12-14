@@ -11,7 +11,7 @@ This check builds the application database from the migrations in `services/app-
 
 ## Run from the checkout
 
-Paste the whole block into a terminal inside the repository. Leave `VERIFY_SEED=0` for the schema check alone. Set it to `1` on the first line to also run `DatabaseSeeder` and verify the demo data before cleanup. The clean shell keeps the invoking terminal's home directory and executable search path. The temporary app copy contains tracked working files, so local environment files, cached Laravel configuration and installed dependencies from this checkout are excluded. Each invocation creates a fresh database from `template0` and removes its temporary cluster and app on exit.
+Paste the whole block into a terminal inside the repository. Leave `VERIFY_SEED=0` for the schema check alone. Set it to `1` on the first line to authorize disposable local test users, run `DatabaseSeeder` and verify the demo data before cleanup. The clean shell keeps the invoking terminal's home directory and executable search path. The temporary app copy contains tracked working files, so local environment files, cached Laravel configuration and installed dependencies from this checkout are excluded. Each invocation creates a fresh database from `template0` and removes its temporary cluster and app on exit.
 
 ```bash
 env -i VERIFY_SEED=0 HOME="$HOME" PATH="$PATH" bash <<'VERIFY'
@@ -76,7 +76,7 @@ echo 'Laravel migration verification passed.'
 
 if [[ "$VERIFY_SEED" == 1 ]]; then
     echo 'Running the default Laravel seeders in the disposable database.'
-    php artisan db:seed --quiet --no-interaction
+    OCR_ALLOW_LOCAL_USERS=1 php artisan db:seed --quiet --no-interaction
 
     check_count() {
         local label=$1 expected=$2 query=$3 actual
@@ -103,7 +103,7 @@ data_sources 8
 roles 4
 permissions 27
 users 3
-districts 11
+districts 25
 district_translations 33
 COUNTS
 
@@ -140,6 +140,6 @@ PostgreSQL 16 and PostGIS 3.4 patch versions can vary. If a migration changes, r
 
 ## Demo seed results
 
-With `VERIFY_SEED=1`, all 13 seeders called by Laravel’s default `DatabaseSeeder` completed on the freshly migrated database. The table counts above come from the checked-in fixtures. The geography import produced 250 countries, 5,308 states and 154,223 cities. The Cameroon pilot produced seven Far North districts and four East districts, each with English, French and Arabic translations.
+With `VERIFY_SEED=1`, the original 13 seeders called by Laravel’s default `DatabaseSeeder` completed on the freshly migrated database. The current check expects another 14 Nigeria pilot districts, yielding 25 districts. The private staging rehearsal confirmed 25 districts, including 14 inactive Nigerian pilot records. The geography import produced 250 countries, 5,308 states and 154,223 cities. The Cameroon pilot produced seven Far North districts and four East districts, each with English, French and Arabic translations.
 
 The check prints actual and expected counts and exits on the first mismatch. A successful run ends with `Laravel demo seed verification passed.` and the server stopping. Each run seeds once on a new database.

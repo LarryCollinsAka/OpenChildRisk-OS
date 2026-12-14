@@ -2,29 +2,32 @@
 
 The pilot map opens on Cameroon. The Nigeria dashboard and pilot map share 14 seeded LGAs and district IDs. Both surfaces display geography while risk assessment and alerts are pending local validation.
 
-| State | Pilot LGAs |
+| State | Pilot LGAs and GRID3 codes |
 | --- | --- |
-| Borno | Jere, Maiduguri, Monguno |
-| Jigawa | Birniwa, Guri, Jahun, Ringim |
-| Kaduna | Chikun, Igabi, Kaduna North, Kaduna South |
-| Kano | Dala, Fagge, Kano Municipal |
+| Borno | Jere (113), Maiduguri (124), Monguno (123) |
+| Jigawa | Birniwa (18021), Guri (18005), Jahun (18026), Ringim (18020) |
+| Kaduna | Chikun (19002), Igabi (19004), Kaduna North (19009), Kaduna South (19010) |
+| Kano | Dala (20024), Fagge (20030), Kano Municipal (20043) |
 
-The First Schedule lists each LGA under the state shown. The demo points were derived with PostGIS `ST_PointOnSurface` from the corresponding GRID3 administrative level 2 polygons in EPSG:4326. Each point rounded to six decimal places was checked with `ST_Contains` against its source polygon. The pins represent locations within the LGAs. The boundary layer credits eHealth Africa and Proxy Logics (2020) for GRID3. The basemap is OpenStreetMap. [Constitution of Nigeria, First Schedule](https://lawsofnigeria.placng.org/laws/C23.pdf#page=134), [GRID3 polygon layer](https://services3.arcgis.com/BU6Aadhn6tbBEdyk/ArcGIS/rest/services/NGA_LGA_Boundaries_2/FeatureServer/0).
+The [configuration](../services/app-laravel/config/map-demo.php) displays Birniwa for the source label Biriniwa. Identifier 18021 links them. The First Schedule lists each LGA under the state shown. The demo points were derived with PostGIS `ST_PointOnSurface` from the corresponding GRID3 administrative level 2 polygons in EPSG:4326. Each point rounded to six decimal places was checked with `ST_Contains` against its source polygon. The pins represent locations within the LGAs. The boundary layer credits eHealth Africa and Proxy Logics (2020) for GRID3. The basemap is OpenStreetMap. [Constitution of Nigeria, First Schedule](https://lawsofnigeria.placng.org/laws/C23.pdf#page=134), [GRID3 polygon layer](https://services3.arcgis.com/BU6Aadhn6tbBEdyk/ArcGIS/rest/services/NGA_LGA_Boundaries_2/FeatureServer/0).
+
+On the dashboard, select **Nigeria** in the country menu. The four cards count LGAs by state. Choose a blue marker, a named LGA button or **Find an LGA on the map** to see the selected point, GRID3 identifier and coordinates. **All locations** clears the selection and fits the map to the pilot. Switching back to Cameroon clears the selection too. The blue shades distinguish selection only. The points do not outline LGA boundaries.
 
 ## Run the walkthrough
 
-1. Set up the root environment file and application key. Use a fresh local Compose database for the seeded accounts. [README quick start](../README.md#-quick-start).
+1. Set up the root environment file and application key. Use a fresh isolated local database. The following commands start a new stack and explicitly authorize local fixture users for the sign-in walkthrough. Skip the last command for map-only review. [README quick start](../README.md#quick-start).
 2. Start Compose with the demo enabled, then migrate and seed the database.
 
    ```bash
    ALERT_DEMO_ENABLED=true docker compose up -d --build --wait
    docker compose exec -T app php artisan migrate --no-interaction
    docker compose exec -T app php artisan db:seed --no-interaction
+   docker compose exec -T -e OCR_ALLOW_LOCAL_USERS=1 app php artisan db:seed --class=UserSeeder --no-interaction
    ```
 
 3. Open the dashboard and choose **Open pilot map demo**. Select **Nigeria** to fit the map to all 14 LGAs. Choose a **Pilot LGA** to center its pin and show its state and coordinates. Choose **All locations** to restore the full view.
 4. Select Jere or another LGA using the list or its marker. Check the state, GRID3 identifier and coordinates, and pan and zoom the map. Nigeria has no alert action. The map and Nigeria dashboard require `ALERT_DEMO_ENABLED=true`. With the flag unset or false both return 404, and the Cameroon dashboard remains available. The flag leaves the operational eligibility rules in force.
-5. Switch back to **Cameroon**. With `ALERT_DEMO_ENABLED=true`, choose **Run the simulated Cameroon alert**, sign in as an authorized demo operator, and generate and reopen the Mora alert. The fixed simulation produces **8.4 / 10** and **420** estimated children under five at risk in the scenario. [Cameroon alert walkthrough](../services/app-laravel/README.md#run-the-dashboard-alert-demo).
+5. Switch back to **Cameroon**. With `ALERT_DEMO_ENABLED=true`, choose **Run the simulated Cameroon alert**, sign in as an authorized demo operator, and generate and reopen the Mora alert. The fixed simulation produces **8.4 / 10** and **420** as an uncalibrated illustration. [Cameroon alert walkthrough](../services/app-laravel/README.md#run-the-dashboard-alert-demo).
 
 The automated [local production Compose check](VERIFY-PRODUCTION-COMPOSE.md) enables the demo and checks the Cameroon and Nigeria map data over HTTPS before running the existing alert workflow.
 

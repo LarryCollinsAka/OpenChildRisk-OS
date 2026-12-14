@@ -2,7 +2,7 @@
 
 > Thank you for your interest in contributing.
 > Every contribution — code, data, documentation, or feedback —
-> directly supports better outcomes for children in climate-vulnerable regions.
+> can help teams evaluate how the platform could support children in climate-vulnerable regions.
 
 ---
 
@@ -74,11 +74,11 @@ Make sure you have these installed:
 | Tool | Version | Purpose |
 |------|---------|---------|
 | Git | Latest | Version control |
-| Docker Desktop | Latest | Run all services |
+| Docker Engine or Desktop | Compatible with Compose | Run all services |
 | Docker Compose | v2+ | Service orchestration |
 | Python | 3.11+ | Risk engine development |
-| PHP | 8.2+ | Laravel development |
-| Node.js | 18+ | Frontend development |
+| PHP | 8.3 | Laravel development |
+| Node.js | 22.12+ | Frontend development |
 | VS Code | Latest | Recommended editor |
 
 ---
@@ -104,7 +104,7 @@ cd OpenChildRisk-OS
 
 ### Step 3 — Start and verify the local stack
 
-Follow the [README quick start](README.md#-quick-start) to create the root `.env`, set the Laravel application key, start Compose, and migrate the database. The same guide covers demo fixtures and the local dashboard, risk engine, and Redis checks.
+Follow the [README quick start](README.md#quick-start) to create the root `.env`, set the Laravel application key, start Compose, and migrate the database. The same guide covers demo fixtures and the local dashboard, risk engine, and Redis checks.
 
 ### Step 4 — Set Up Upstream Remote
 
@@ -118,47 +118,15 @@ This lets you pull latest changes from the main repo.
 
 ## 📁 Project Structure
 
-```
-openchildrisk-os/
-│
-├── services/
-│   ├── app-laravel/          # Main API — orchestration, auth, alerts
-│   ├── risk-engine-python/   # Risk scoring — cholera, heat, flood
-│   ├── ingestion-python/     # Climate data ingestion pipelines
-│   ├── notification-worker/  # SMS, WhatsApp alert delivery
-│   └── dashboard-frontend/   # React dashboard for ministries
-│
-├── infrastructure/
-│   ├── nginx/                # Reverse proxy config
-│   ├── postgres/             # DB init scripts and migrations
-│   └── redis/                # Redis config
-│
-├── config/
-│   ├── countries/            # Country-specific configuration
-│   ├── rules/                # Alert trigger rules (YAML)
-│   └── ccri_weights.yaml     # UNICEF CCRI scoring weights
-│
-├── docs/                     # Full documentation
-├── .env.example              # Environment template
-├── docker-compose.yml        # All services
-├── README.md                 # Project overview
-└── CONTRIBUTING.md           # This file
-```
-
----
+See the [repository map](README.md#repository-and-stack) and [architecture](docs/ARCHITECTURE.md).
 
 ## 🔄 Development Workflow
 
 ### Always work on a branch
 
 ```bash
-# Sync with upstream first
-git fetch upstream
-git checkout master
-git merge upstream/master
-
-# Create your feature branch
-git checkout -b feature/your-feature-name
+git fetch origin
+git switch -c feature/your-feature-name origin/master
 ```
 
 ### Branch naming convention
@@ -196,7 +164,7 @@ Comment on the issue to claim it before starting.
 
 ### Option B — Suggest a New Feature
 
-Open a new issue using the **Feature Request** template.
+Open a new issue describing the proposed feature.
 
 Describe:
 - What problem it solves
@@ -263,7 +231,7 @@ RAINFALL_DANGER_THRESHOLD_MM = 100
 public function evaluate(RiskRequest $request): JsonResponse
 {
     // Inline comments explain WHY, not WHAT
-    // Good: // Normalize to UNICEF 0-10 scale
+    // Good: // Document the model and units
     // Bad:  // Divide by 20
 }
 ```
@@ -283,7 +251,7 @@ children_under5 INTEGER DEFAULT 0
 
 - No magic numbers — use named constants with comments
 - No silent failures — always log errors with context
-- No hardcoded credentials — always use `.env`
+- Keep secrets outside Git. Use protected local settings or [staging secret files](docs/STAGING.md).
 - Comments must explain **why**, not **what**
 
 ---
@@ -314,7 +282,7 @@ Why was this approach chosen?
 
 ### Examples
 
-```bash
+```text
 feat(risk-engine): add heat stress scorer for under-5
 
 fix(cholera): correct sanitation gap weight calculation
@@ -360,15 +328,10 @@ Paste relevant logs here.
 ### Before opening a PR
 
 ```bash
-# Make sure your branch is up to date
-git fetch upstream
-git rebase upstream/master
-
-# Test your changes
-docker compose up -d --build --wait
-curl -fsS http://localhost:8080/risk-engine/api/v1/health
-docker compose exec -T redis redis-cli ping
+git diff --check origin/master...HEAD
 ```
+
+Verify the target repository and branch before submission. Follow its review requirements. Include applicable test evidence and mark any pending runtime checks.
 
 ### PR checklist
 
@@ -378,7 +341,7 @@ Before submitting, confirm:
 - [ ] No hardcoded credentials or secrets
 - [ ] `.env.example` updated if new variables added
 - [ ] Documentation updated if behavior changed
-- [ ] Tested locally with Docker
+- [ ] Relevant tests and documentation links checked
 - [ ] Commit messages follow convention
 
 ### PR title format
@@ -402,15 +365,7 @@ Expanding to new countries requires:
 
 ### 1. District boundaries and centroids
 
-```yaml
-# config/countries/nga.yaml (example: Nigeria)
-country:
-  iso: NGA
-  name: Nigeria
-  priority_regions:
-    - Northeast  # Borno, Adamawa — high child poverty
-    - Northwest  # Sokoto, Kebbi — drought affected
-```
+Propose a licensed source and reproducible spatial checks. [Nigeria](docs/NORTHERN-NIGERIA-MAP-DEMO.md) remains geography-only.
 
 ### 2. Required data per district
 
@@ -432,18 +387,9 @@ country:
 - National statistics offices
 - Peer-reviewed research
 
-### 4. Submit data as a seed SQL file
+### 4. Propose a source and fixture
 
-```sql
--- nigeria_northeast_seed.sql
--- Source: UNICEF MICS 2021, WorldPop 2020
--- Contributor: Your Name
--- Date: 2026-01-01
-
-INSERT INTO districts (...) VALUES (...);
-```
-
----
+Document provenance, missingness and consent. Use reviewed Laravel fixtures and synthetic test data. Keep sensitive records and private reports out of Git.
 
 ## 🏥 Domain Expert Contributions
 

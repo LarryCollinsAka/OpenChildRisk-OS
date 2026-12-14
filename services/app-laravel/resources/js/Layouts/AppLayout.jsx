@@ -12,7 +12,7 @@ import {
     FileText
 } from 'lucide-react'
 
-export default function AppLayout({ children, title, titleControls }) {
+export default function AppLayout({ children, title, titleControls, dashboard = false }) {
     const navigation = [
         { name: 'Dashboard', href: '/', icon: LayoutDashboard, current: true },
         { name: 'Risk Assessment', href: '/risk', icon: AlertTriangle, current: false },
@@ -69,21 +69,22 @@ export default function AppLayout({ children, title, titleControls }) {
 
                 {navigationLinks}
 
-                {/* User Menu */}
-                <div className="absolute bottom-0 left-0 right-0 p-4 border-t border-gray-200 bg-white">
-                    <div className="flex items-center">
-                        <div className="flex-shrink-0">
-                            <div className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center">
-                                <span className="text-gray-600 font-medium text-sm">AD</span>
+                {!dashboard && (
+                    <div className="absolute bottom-0 left-0 right-0 p-4 border-t border-gray-200 bg-white">
+                        <div className="flex items-center">
+                            <div className="flex-shrink-0">
+                                <div className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center">
+                                    <span className="text-gray-600 font-medium text-sm">AD</span>
+                                </div>
                             </div>
+                            <div className="ml-3 flex-1">
+                                <div className="text-sm font-medium text-gray-900">Admin User</div>
+                                <div className="text-xs text-gray-500">admin@unicef.org</div>
+                            </div>
+                            <Settings className="w-5 h-5 text-gray-400 hover:text-gray-600 cursor-pointer" />
                         </div>
-                        <div className="ml-3 flex-1">
-                            <div className="text-sm font-medium text-gray-900">Admin User</div>
-                            <div className="text-xs text-gray-500">admin@unicef.org</div>
-                        </div>
-                        <Settings className="w-5 h-5 text-gray-400 hover:text-gray-600 cursor-pointer" />
                     </div>
-                </div>
+                )}
             </div>
 
             {/* Main Content */}
@@ -101,17 +102,23 @@ export default function AppLayout({ children, title, titleControls }) {
                             </h1>
                             {titleControls}
                         </div>
-                        <div className="ml-4 hidden items-center space-x-4 xl:flex">
-                            {/* Breadcrumb / Actions can go here */}
-                            <div className="flex items-center space-x-2">
-                                <span className="px-3 py-1 text-xs font-medium text-green-700 bg-green-50 rounded-full">
-                                    System Online
-                                </span>
-                                <span className="px-3 py-1 text-xs font-medium text-blue-700 bg-blue-50 rounded-full">
-                                    Phase 2 Active
-                                </span>
+                        {dashboard ? (
+                            <span className="ml-4 hidden self-center rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700 xl:block">
+                                Research preview
+                            </span>
+                        ) : (
+                            <div className="ml-4 hidden items-center space-x-4 xl:flex">
+                                {/* Breadcrumb / Actions can go here */}
+                                <div className="flex items-center space-x-2">
+                                    <span className="px-3 py-1 text-xs font-medium text-green-700 bg-green-50 rounded-full">
+                                        System Online
+                                    </span>
+                                    <span className="px-3 py-1 text-xs font-medium text-blue-700 bg-blue-50 rounded-full">
+                                        Phase 2 Active
+                                    </span>
+                                </div>
                             </div>
-                        </div>
+                        )}
                     </div>
                 </div>
 

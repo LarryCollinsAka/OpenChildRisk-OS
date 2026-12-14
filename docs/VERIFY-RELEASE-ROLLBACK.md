@@ -1,5 +1,7 @@
 # Rehearse a production Compose release and rollback
 
+For private staging, use the [paired app and edge rollback](STAGING.md#operations-recovery-and-rollback). The procedure here targets the separate six-service production rehearsal.
+
 Run from the repository root on a machine with a local Docker engine, Docker Compose 2.24.4 or newer, Bash, Python 3, OpenSSL, and curl 7.71 or newer. In WSL, enable Docker Desktop integration for the distribution. The rehearsal uses the production Compose file, a fresh project and volumes, and an HTTPS endpoint bound to loopback. It copies only tracked application files into the build context and uses generated local credentials and a self-signed certificate.
 
 ```bash

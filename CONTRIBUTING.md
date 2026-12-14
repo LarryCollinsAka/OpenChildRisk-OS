@@ -2,7 +2,7 @@
 
 > Thank you for your interest in contributing.
 > Every contribution — code, data, documentation, or feedback —
-> directly supports better outcomes for children in climate-vulnerable regions.
+> can help teams evaluate how the platform could support children in climate-vulnerable regions.
 
 ---
 
@@ -251,7 +251,7 @@ children_under5 INTEGER DEFAULT 0
 
 - No magic numbers — use named constants with comments
 - No silent failures — always log errors with context
-- No hardcoded credentials — always use `.env`
+- Keep secrets outside Git. Use protected local settings or [staging secret files](docs/STAGING.md).
 - Comments must explain **why**, not **what**
 
 ---

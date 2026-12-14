@@ -5,9 +5,9 @@
 | `nginx` | Routes browser and API traffic to Laravel. The development configuration also exposes the Python health endpoint at `/risk-engine/api/v1/health`. |
 | `app` | Runs the Laravel API and React/Inertia dashboard. Calls the Python scoring API and saves alerts and risk scores together in PostgreSQL. |
 | `risk-engine` | Runs the FastAPI scoring service. Laravel reaches it at `http://risk-engine:8001` inside Compose. |
-| `postgres` | Stores application data in PostgreSQL 16 with PostGIS 3.4. The `postgres_data` volume persists across app container replacement. |
-| `redis` | Provides Laravel's session and cache stores and the configured queue backend. Redis clients use port 6379. |
-| `minio` | Provides S3-compatible object storage. |
+| `postgres` | Stores application data in PostgreSQL 16 with PostGIS. Development uses the 3.4 image. Staging installs the extension on its own PostgreSQL base. Development uses `postgres_data`. Private staging uses `pgdata`. Both persist across app replacement. |
+| `redis` | Provides sessions and cache. Development configures a Redis queue. Staging uses synchronous dispatch. Redis clients use port 6379. |
+| `minio` | Provides S3-compatible object storage in development and the production rehearsal only. |
 
 ## Local and production networking
 
@@ -59,4 +59,4 @@ Phase 1 HTTPS checks covered anonymous rejection (401), three invalid or prohibi
 
 [Laravel migrations](../services/app-laravel/database/migrations) define the schema, including PostGIS, uuid-ossp and pg_trgm. Do not layer legacy infrastructure SQL over them. Countries and states link to districts, organization permissions scope demo operators, and scores and alerts preserve simulation history. See [source constraints](DATA-SOURCES.md).
 
-Redis queue configuration does not start a worker. Neither scheduled ingestion nor external notification delivery is part of the verified demonstration. Review authorization for authenticated conflict-provider administration separately before exposing those routes.
+Redis queue configuration does not start a worker. Neither scheduled ingestion nor external notification delivery is part of the verified demonstration. Laravel denies provider administration in staging. Elsewhere these routes require an active platform account with a global web Platform Super Admin role and global assignment.

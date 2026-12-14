@@ -2,14 +2,14 @@
 
 The pilot map opens on Cameroon. The Nigeria dashboard and pilot map share 14 seeded LGAs and district IDs. Both surfaces display geography while risk assessment and alerts are pending local validation.
 
-| State | Pilot LGAs |
+| State | Pilot LGAs and GRID3 codes |
 | --- | --- |
-| Borno | Jere, Maiduguri, Monguno |
-| Jigawa | Birniwa, Guri, Jahun, Ringim |
-| Kaduna | Chikun, Igabi, Kaduna North, Kaduna South |
-| Kano | Dala, Fagge, Kano Municipal |
+| Borno | Jere (113), Maiduguri (124), Monguno (123) |
+| Jigawa | Birniwa (18021), Guri (18005), Jahun (18026), Ringim (18020) |
+| Kaduna | Chikun (19002), Igabi (19004), Kaduna North (19009), Kaduna South (19010) |
+| Kano | Dala (20024), Fagge (20030), Kano Municipal (20043) |
 
-The First Schedule lists each LGA under the state shown. The demo points were derived with PostGIS `ST_PointOnSurface` from the corresponding GRID3 administrative level 2 polygons in EPSG:4326. Each point rounded to six decimal places was checked with `ST_Contains` against its source polygon. The pins represent locations within the LGAs. The boundary layer credits eHealth Africa and Proxy Logics (2020) for GRID3. The basemap is OpenStreetMap. [Constitution of Nigeria, First Schedule](https://lawsofnigeria.placng.org/laws/C23.pdf#page=134), [GRID3 polygon layer](https://services3.arcgis.com/BU6Aadhn6tbBEdyk/ArcGIS/rest/services/NGA_LGA_Boundaries_2/FeatureServer/0).
+The [configuration](../services/app-laravel/config/map-demo.php) displays Birniwa for the source label Biriniwa. Identifier 18021 links them. The First Schedule lists each LGA under the state shown. The demo points were derived with PostGIS `ST_PointOnSurface` from the corresponding GRID3 administrative level 2 polygons in EPSG:4326. Each point rounded to six decimal places was checked with `ST_Contains` against its source polygon. The pins represent locations within the LGAs. The boundary layer credits eHealth Africa and Proxy Logics (2020) for GRID3. The basemap is OpenStreetMap. [Constitution of Nigeria, First Schedule](https://lawsofnigeria.placng.org/laws/C23.pdf#page=134), [GRID3 polygon layer](https://services3.arcgis.com/BU6Aadhn6tbBEdyk/ArcGIS/rest/services/NGA_LGA_Boundaries_2/FeatureServer/0).
 
 On the dashboard, select **Nigeria** in the country menu. The four cards count LGAs by state. Choose a blue marker, a named LGA button or **Find an LGA on the map** to see the selected point, GRID3 identifier and coordinates. **All locations** clears the selection and fits the map to the pilot. Switching back to Cameroon clears the selection too. The blue shades distinguish selection only. The points do not outline LGA boundaries.
 

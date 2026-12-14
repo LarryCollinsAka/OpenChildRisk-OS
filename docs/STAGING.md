@@ -6,9 +6,10 @@
 
 - The five services ran without MinIO. The disabled demo hid the pilot routes. With the demo enabled, an authenticated Mora simulation reached Python and a Nigerian alert request returned 422. The restored database contained one simulated score and one alert, both for Mora. The dashboard excluded that simulation from district assessments.
 - Chromium checked the 11 Cameroon rows and all 14 Nigerian selections against the application. At widths of 320, 360, 390 and 414 CSS pixels the Mora and Jere popups cleared the zoom controls. The Mora popup used a browser-only score to exercise the assessed state. The database remained unchanged.
-- A full backup as `ocr_backup` restored into an empty database on the same isolated PostgreSQL instance. Counts and content digests matched across 62 public tables before rotation of the test operator password. After restarting the five services the operator reopened the original alert from the restored database.
-- After the rehearsal, an isolated Laravel guard check verified that only staging skips automatic hash updates. Repeat login with the final image and inspect redacted logs before release.
-- This exercise reused the original images and cluster roles. Before inviting testers, verify the exact release and dependency provenance, external access restrictions, certificate renewal, encrypted off-host recovery on a fresh cluster and rollback. Scientific validation remains separate.
+- In the earlier rehearsal, a full backup as `ocr_backup` restored into an empty database on the same isolated PostgreSQL instance. Counts and content digests matched across 62 public tables before rotation of the test operator password. After restarting the five services the operator reopened the original alert from the restored database.
+- The refreshed images ran Laravel 13.46, Nginx 1.30, PostgreSQL 16.16 with PostGIS 3.7 and FastAPI 0.168. The staging operator signed in with a lower-cost test hash without changing it. The login exercise covered wrong credentials, secure cookies, logout, signed-out denial and checks for sensitive values in responses and service logs.
+- A custom dump protected with AES-GCM passed a tamper rejection check. The restore used a separate volume with a distinct PostgreSQL system identifier. Before credential rotation, all 62 public table counts and content digests matched, including 58 migrations, 25 districts and one linked Mora score and alert. After rotating test credentials on the restored copy, the operator reopened the same alert over HTTPS, verified 8.4 and 420, then signed out. Only one score and alert remained. The comparison used both surviving clusters. Durable off-host retrieval remains untested.
+- Before inviting testers, verify release provenance, external access restrictions, certificate renewal, encrypted off-host recovery with independently retained keys and rollback of the matched application images. Scientific validation remains separate.
 
 ## Design and capacity
 
@@ -21,12 +22,12 @@ Only Nginx publishes a port, **127.0.0.1:443**. Use an authenticated SSH tunnel 
 | nginx | TLS, FastCGI, static assets, no PHP source in edge image | 96 MiB |
 | app | PHP 8.3 FPM, three on-demand children, 192 MiB per request | 768 MiB |
 | risk-engine | Internal FastAPI with one Uvicorn worker | 384 MiB |
-| postgres | PostgreSQL 16 and PostGIS 3.4, named pgdata volume | 1024 MiB |
+| postgres | PostgreSQL 16 with PostGIS, named pgdata volume | 1024 MiB |
 | redis | Internal authenticated sessions and cache, 96 MiB noeviction, ephemeral | 192 MiB |
 
-These limits sum to 2,464 MiB. They are unmeasured starting limits, not reservations or performance guarantees. Budget roughly 0.5–1 GiB for the OS and engine plus 1–3 GiB extra for builds. Allow 10–20 GiB free for build layers, previous images, logs and small restore rehearsals, then measure growth. A 2 vCPU, 4 GiB, 80 GiB host is a candidate for low traffic with prebuilt images and sequential tasks. Prefer 4 vCPU, 8 GiB and 160 GiB for builds and integration. Do not run parallel stacks by default. Build limits are separate from container limits.
+These limits sum to 2,464 MiB. An initial local Docker sample across all five services totaled about 211 MiB. After reopening the alert the services used about 182 MiB combined. Individual container memory peaks during that restart and readback summed to 321 MiB. These peaks include cache and can occur at different times. The checks covered a single operator and excluded builds and the initial restore. Measure again under the expected workload. Budget roughly 0.5–1 GiB for the OS and engine plus 1–3 GiB extra for builds. Allow 10–20 GiB free for build layers, previous images, logs and small restore rehearsals, then measure growth. A 2 vCPU, 4 GiB, 80 GiB host is a candidate for low traffic with prebuilt images and sequential tasks. Prefer 4 vCPU, 8 GiB and 160 GiB for builds and integration. Do not run parallel stacks by default. Build limits are separate from container limits.
 
-The dashboard, Leaflet map and database-backed alert flow have no identified MinIO dependency. Test that assumption before acceptance. The development and production rehearsal stacks retain MinIO. No worker, scheduler or ingestion service starts. Synchronous queue dispatch still runs inline if called. Array mail is temporary. Keep provider credentials absent and restrict outbound connectivity. External map tiles and Leaflet CSS require browser network access and can reveal request metadata.
+The dashboard, Leaflet map and database-backed alert flow ran without MinIO. The development and production rehearsal stacks retain MinIO. No worker, scheduler or ingestion service starts. Synchronous queue dispatch still runs inline if called. Array mail is temporary. Keep provider credentials absent and restrict outbound connectivity. External map tiles and Leaflet CSS require browser network access and can reveal request metadata.
 
 ## Host and release checklist
 
@@ -42,7 +43,7 @@ Copy the [blank template](../.env.staging.example) to a private file outside Git
 
 | Input | Consumer and meaning |
 | --- | --- |
-| IMAGE_TAG | Compose tags app, edge and Python images with the same approved full commit SHA. |
+| IMAGE_TAG | Compose tags app, edge, PostgreSQL and Python images with the same approved full commit SHA. |
 | TLS_HOST | Nginx template and Laravel APP_URL. Use a validated DNS name only, with no port, path or scheme. |
 | TLS_CERT_DIR | Absolute host directory for Nginx's read-only TLS mount. |
 | SECRET_DIR | Absolute protected directory for local Compose file secrets. Keep migration, backup and operator material separate from ordinary runtime access. |
@@ -80,9 +81,10 @@ Use existing verified images if available. Otherwise authorize builds on an isol
 "${dc[@]}" build app
 "${dc[@]}" build nginx
 "${dc[@]}" build risk-engine
+"${dc[@]}" build postgres
 ```
 
-Acquire the reviewed PostgreSQL and Redis images separately if missing. Record all digests and verify the Vite manifest and edge assets match. No Node toolchain is copied into the final application image. Verify that the framework package discovery, PHP extensions, Alpine packages and production-only Composer autoload work. Validate `php-fpm -t` inside the candidate image. Verify the Python engine can start as the unprivileged UID.
+The [staging PostgreSQL image](../infrastructure/staging/Dockerfile.postgres) installs PostGIS from the package repository. Record the resolved package version for recovery. Acquire the pinned Redis image with `"${dc[@]}" pull redis` only if missing. Record all digests and verify the Vite manifest and edge assets match. No Node toolchain is copied into the final application image. Verify that the framework package discovery, PHP extensions, Alpine packages and production-only Composer autoload work. Validate `php-fpm -t` inside the candidate image. Verify the Python engine can start as the unprivileged UID.
 
 ## First initialization on a new, empty database only
 
@@ -134,11 +136,24 @@ After renewal run `"${dc[@]}" exec -T nginx nginx -t`, then `"${dc[@]}" exec -T 
 
 ## Operations, recovery and rollback
 
+### Recover an encrypted database
+
+1. Stop writes and record release digests, configuration, PostgreSQL and extension versions, database counts and a saved synthetic alert ID. Back up the deployment secrets in a separate protected vault. Keep the recovery key away from the archive. Verify independent retrieval of both before retiring the original database. Temporary directories are unsuitable for either copy.
+2. Use the backup role and a custom-format dump. Stream the dump into authenticated encryption with a fresh nonce and a unique key. Use pipeline failure handling, verify the protected checksum and keep an encrypted copy off the host. Test rejection of modified ciphertext.
+3. Restore into an empty, isolated cluster on a different volume with a compatible PostgreSQL major version and extension packages. Confirm its identity. Recreate the roles and required extensions with the bootstrap. Keep application ingress closed. Do not migrate, seed or create a new operator on the restore target.
+4. Authenticate the archive before releasing plaintext. Stream it into `pg_restore --exit-on-error --single-transaction` as the recovery administrator, targeting the empty database. Preserve role ownership and grants. Compare table counts and content digests, extensions, permissions and migration history before switching the app.
+5. Start with a fresh session store. Verify operator login, reopen the recorded alert without generating another, compare its ID, score and count, and sign out. Keep the original database intact until recovery is accepted.
+
+### Roll back the application
+
+Record the previous configuration and matching app, edge and engine image digests before updates. If a candidate fails, close ingress, pause writes and verify schema compatibility. Restore the previous configuration and select the previous **application** image set. Keep the database image and volume unchanged for an application rollback. Start the engine and app with `--no-build --pull never`, then recreate the matching edge to refresh service discovery. Verify HTTPS, login, a saved alert and logout before admitting users. If the schema is incompatible, recover on a separate volume first and reconcile intervening writes.
+
+### Ongoing checks
+
 - Monitor host memory, swap, OOM kills, CPU, disk, Docker disk usage, connection failures, service health, restarts and certificate expiry. Use `df -h`, `free -h`, `docker system df` and project stats. Stop new builds when headroom falls. Container logs rotate at 10 MiB with three files. Laravel logs warnings to stderr. Inspect only redacted excerpts. Configure independent uptime and backup alerts before sharing access.
 - Back up nightly and before updates. With a protected backup destination and pipeline failure handling, stream `"${dc[@]}" exec -T postgres pg_dump -U ocr_backup -d ocr_staging -Fc` into approved encryption and off-host storage. Protect hashes and metadata. Retain checksums, release ID, extension versions and separately encrypted credentials. Test retention and restoration. Host snapshots alone are insufficient.
-- Restore only on a fresh isolated project. Recreate roles and extensions, restore a verified archive with PostgreSQL 16 tools, exit on errors and check object ownership. In a no-owner restore, use the migrator for application objects and an administrator for any extension-owned data. Reapply reviewed grants and test counts, login, saved alerts and cross-organization denial. See the [restore rehearsal](VERIFY-DEMO-BACKUP.md). Redis loss invalidates sessions and cache. Never use a disposable rehearsal script on staging.
-- For an update, quiesce writes, verify the backup and schema compatibility on a clone, record old image IDs and the exact configuration, then stage immutable candidate images. Run approved migrations only, never general seeding. Switch app and edge together and restart Nginx after app replacement to refresh service DNS. Verify health, assets and persisted alerts. Keep the previous release available.
-- For rollback, restore the matching prior configuration, templates and image set on the **same** project only if database compatibility is proven. Otherwise keep writes stopped, restore to a separate recovery target and reconcile intervening writes before cutover. Avoid automatic down migrations or volume removal. [Previous rollback evidence](VERIFY-RELEASE-ROLLBACK.md) covers a different runtime.
+- Rehearse before updates. The [development backup example](VERIFY-DEMO-BACKUP.md) and [six-service rollback exercise](VERIFY-RELEASE-ROLLBACK.md) use different configurations. Neither replaces a recovery test on the intended host.
+- Never attach a pre-existing cluster to a changed PostGIS package set without checking extension compatibility. Prefer a tested logical restore into a new cluster.
 
 ## Acceptance checklist for a separately authorized isolated run
 
@@ -173,4 +188,6 @@ npm run build
 
 Use only trusted inputs and a secret-free build context. Build dependencies execute before assets ship. The production-only audit does not clear the builder, compiled assets, Composer packages, Python stack or OS images. Check CSS and Inertia navigation over staging HTTPS. Defer development server hot reload checks and bundle size tuning until needed.
 
-The staging Dockerfile specifies PHP 8.3, Composer 2.9, Node 24, PECL Redis 6.2.0 and Nginx 1.27. Base tags and Alpine packages can move. Review support and security status, especially the inherited Nginx line and Python pins, before exposure. Pin approved per-architecture digests for all build stages, Python, PostGIS and Redis. Record dependency lock hashes and image provenance. A Git tag alone cannot reproduce an image.
+The local release check found no reported Composer or npm advisories after the dependency updates. Python dependency consistency passed. The installed package review still flagged pip 24.0 and setuptools 79.0.1 in the Python image. The web service does not install packages during requests. Update or exclude the affected tools and rescan the final image before hosting. These checks do not cover every OS package.
+
+The staging Dockerfile specifies PHP 8.3, Composer 2.9, Node 24, PECL Redis 6.2.0 and Nginx 1.30. Base tags and Alpine packages can move. Review support and security status, including OS packages and Python pins, before exposure. Pin approved per-architecture digests for all build stages, Python, PostGIS and Redis. Record dependency lock hashes and image provenance. A Git tag alone cannot reproduce an image.

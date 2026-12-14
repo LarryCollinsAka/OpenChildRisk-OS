@@ -7,7 +7,12 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
-## [Unreleased]
+## Unreleased
+
+### Documentation and release checks
+
+- Reorganized the project introduction around the two pilots, current evidence and scientific limits. Clarified that the Cameroon count and snapshot include both Far North and East.
+- Updated Nginx, pinned the staging Redis digest and built PostGIS on PostgreSQL 16.16. Refreshed the Composer lock and Python web dependencies after advisory review. Verified an encrypted restore on a separate cluster against all 62 public tables. The scoring code and thresholds are unchanged.
 
 ### Dashboard presentation
 
@@ -48,7 +53,9 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
-## [0.2.0] — In Progress
+## 0.2.0-alpha · Historical development notes
+
+Earlier milestones below describe work at the time. See the [current scope](README.md#current-status) for verified behavior and the [roadmap](docs/ROADMAP.md) for planned features.
 
 ### 🌍 Multilingual Support
 
@@ -64,7 +71,7 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Language JSON files: `lang/en/`, `lang/fr/`, `lang/ar/`
 - Stub files for ES, PT, NL, DE with EN fallback
 - `Translator` class in Python risk engine
-- Language addition requires only one DB INSERT
+- Language registration and translation scaffolding
 
 #### Fixed
 - UTF8 encoding for French accented characters
@@ -84,12 +91,12 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 | de | Deutsch | Pending |
 
 ### Added
-- Python FastAPI risk engine fully operational
+- Python FastAPI demonstration service
 - Versioned API routing (/api/v1/)
 - GET /api/v1/health — returns service status
 - POST /api/v1/risk/evaluate — cholera risk scoring
 - CholeraRiskEngine — WASH vulnerability methodology
-- Score: 7.84/10 HIGH for Mora district (validated)
+- Earlier Mora scoring example. The current synthetic regression scenario produces 8.4/10 and an illustrative 420. Scientific validation is pending.
 - Multilingual database layer (7 languages)
 - Entity-specific translation tables
 - UTF8 encoding verified for FR and AR
@@ -99,7 +106,7 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - __init__.py files added to Python packages
 - Versioned router correctly mounted at /api/v1/
 
-## [0.1.0] — 2026-05-04
+## 0.1.0 — 2026-05-04
 
 ### 🎉 First Release — Infrastructure + Schema + Seed Data
 
@@ -135,7 +142,7 @@ seed data, and project documentation.
 - Duplicate prevention via `UNIQUE` constraints
 - Temporal consistency (`resolved_at >= triggered_at`)
 
-#### Seed Data — Cameroon Far North Pilot
+#### Historical fixture counts · Cameroon Far North pilot
 - 1 country (Cameroon)
 - 10 districts (Far North region)
 - 5 organizations (UNICEF, WHO, WFP, MINSANTE, MINEDUB)
@@ -166,30 +173,6 @@ seed data, and project documentation.
 - Priority score, access level, capacity status fields
   added as placeholders for Phase 2 intelligence layer
 
-### UNICEF Alignment
-- Schema aligned with SOWC 2025 Five Policy Pillars
-- Hazard types based on CCRI 2021/2023 methodology
-- Organization types reflect real UN/NGO operational structure
-- Programme domains map to UNICEF sectoral priorities
+### Framework context
 
----
-
-## Versioning Notes
-
-| Version | Milestone |
-|---------|-----------|
-| 0.1.x | Infrastructure + Schema |
-| 0.2.x | Working risk → alert loop |
-| 0.3.x | SMS + WhatsApp alerts |
-| 0.4.x | Laravel full API |
-| 0.5.x | Real climate data ingestion |
-| 0.6.x | Dashboard frontend |
-| 0.7.x | Composite risk engine |
-| 0.8.x | Multi-country support |
-| 0.9.x | Access + capacity layers |
-| 1.0.0 | Production ready |
-
----
-
-[Unreleased]: https://github.com/LarryCollinsAka/OpenChildRisk-OS/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/LarryCollinsAka/OpenChildRisk-OS/releases/tag/v0.1.0
+UNICEF publications informed the project vision. [References and limits](docs/UNICEF-ALIGNMENT.md). Organization fixtures do not imply partnerships.

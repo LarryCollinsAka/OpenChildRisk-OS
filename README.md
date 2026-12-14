@@ -1,81 +1,132 @@
-# 🌍 OpenChildRisk OS
+# OpenChildRisk OS
 
-> **Open-source child risk intelligence infrastructure for climate-vulnerable countries.**
+[![License Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-245792)](LICENSE)
+[![Latest project tag 0.2.0-alpha](https://img.shields.io/badge/tag-0.2.0--alpha-475569)](CHANGELOG.md)
+[![Active development](https://img.shields.io/badge/status-active_development-087f69)](docs/ROADMAP.md)
+[![Synthetic demonstrations only](https://img.shields.io/badge/use-synthetic_demo_only-a24b06)](docs/RISK_ENGINE.md)
 
-OpenChildRisk OS explores how climate, conflict, vulnerability and service access could inform child protection. The project began with Cameroon's Far North, where multiple hazards can affect the same communities. The current software demonstrates a Cameroon dashboard, a simulated cholera alert in Mora and geographic review in Northern Nigeria.
+**OpenChildRisk OS is an open-source, child-focused risk intelligence platform under active development.** It explores how public health and humanitarian teams could use local evidence to identify where children need attention.
 
-**Development and research only.** No validated prediction horizon, affected-child count or public-health recommendation is available. Never use demo outputs to allocate aid or direct interventions. See [scientific limitations](docs/RISK_ENGINE.md), [project vision](docs/PROJECT-VISION.md) and [roadmap](docs/ROADMAP.md).
+A rainfall warning alone tells a district officer little about which families have safe water or how far they must travel for care. The project began in Cameroon's Far North with a practical question. Can teams see the hazard, the children who might be exposed and the reasons for concern together, before deciding what to investigate?
 
-## What works
+The current MVP lets reviewers follow a simulated alert in Cameroon and explore local government areas in Northern Nigeria. It uses synthetic scenarios and reference geography. **No output is a validated forecast, emergency notification or basis for allocating aid.**
 
-- The Cameroon dashboard opens at `/`. Eligible active Cameroon districts can participate in assessment. The snapshot and map use the same district assessments. A simulated alert does not change district risk. Sample alerts, facility pins, activity and timestamps are illustrative.
-- With `ALERT_DEMO_ENABLED` unset or false, the Nigeria dashboard, `/map-demo` and `/alert-demo` return 404. With true, the [Cameroon walkthrough](services/app-laravel/README.md) supports authorized, organization-scoped simulation and retrieval.
-- [Northern Nigeria](docs/NORTHERN-NIGERIA-MAP-DEMO.md) shows 14 GRID3 locations across Borno, Jigawa, Kaduna and Kano when enabled. Those records remain excluded from scoring, rainfall ingestion, conflict assignment and alert generation even then. Historical demo records stay stored and outside ordinary views.
-- Laravel protects `GET /api/user` and `POST /api/alerts/generate` with Sanctum. Normal PostgreSQL UUID token issuance is defective. Use the browser demo for controlled evaluation. [Architecture and API boundaries](docs/ARCHITECTURE.md).
+[Status](#current-status) · [Screenshots](#dashboard-previews) · [Cameroon](#cameroon) · [Northern Nigeria](#northern-nigeria) · [Architecture](#repository-and-stack) · [Quick start](#quick-start) · [Next steps](#next-steps) · [Contribute](#community-and-license)
+
+## Current status
+
+| Area | What reviewers can verify |
+| --- | --- |
+| Phase 1 · locally verified | Cameroon simulation and organization-scoped demo history. Nigerian pilot districts remain excluded from operational processing even when visible. |
+| Dashboard · locally verified | Responsive layouts, linked LGA selection, mobile popups and consistent labels for example alerts and district assessments. |
+| Security · implemented | Explicit local fixture opt-in, a separately provisioned staging operator, administrative access checks, authenticated staging Redis and targeted dependency fixes. |
+| Private staging · locally verified | Five services over HTTPS. Laravel calls Python, saves a simulated score and alert in PostgreSQL with PostGIS, and reopens the same alert after encrypted recovery to a separate cluster. All 62 public tables matched. |
+| Data integrations · partial | Rainfall and conflict processing code exists. The demo uses no live feeds. Source history and data completeness still need work. |
+| Hosting · pending | Private DigitalOcean hosting requires a separate release decision. No public demo is advertised. |
+| Science · awaiting validation | Independent local review, calibration and outcome testing are still required. No guaranteed warning period or measured impact. |
+
+[Verification scope and release checks](docs/STAGING.md) · [Scientific limitations](docs/RISK_ENGINE.md) · [Change history](CHANGELOG.md)
 
 ## Dashboard previews
 
-These screenshots show a local HTTPS rehearsal with a restored synthetic database. Cameroon sample alert severity is separate from district risk. Blue points in Northern Nigeria show representative locations and selection only. Map tiles © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
+Select either screenshot to open the full-size view from the local HTTPS demonstration.
 
-| Cameroon · District risk and sample alerts | Northern Nigeria · Geography only |
+| Cameroon · Sample alerts and district map | Northern Nigeria · Geography only |
 | --- | --- |
-| [![Cameroon dashboard with a risk legend and sample alerts](docs/screenshots/cameroon-dashboard.png)](docs/screenshots/cameroon-dashboard.png) | [![Nigeria dashboard with four state summaries and 14 selectable LGAs](docs/screenshots/nigeria-dashboard.png)](docs/screenshots/nigeria-dashboard.png) |
+| [![Cameroon dashboard with 11 districts, a Far North map and illustrative alert severities](docs/screenshots/cameroon-dashboard.png)](docs/screenshots/cameroon-dashboard.png) | [![Northern Nigeria dashboard with blue location markers and 14 LGA buttons grouped by state](docs/screenshots/nigeria-dashboard.png)](docs/screenshots/nigeria-dashboard.png) |
 
-Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). See [pilot geography and credits](docs/NORTHERN-NIGERIA-MAP-DEMO.md).
+Map tiles © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). [GRID3 location data and attribution](docs/NORTHERN-NIGERIA-MAP-DEMO.md).
+
+## Cameroon
+
+The dashboard includes **11 demonstration districts** across Far North (7) and East (4). The map opens on the Far North. District population, water and sanitation conditions, facility pins, sample alerts and timelines are illustrative. The map and snapshot use the same assessment data. Unassessed districts show **No data** in the snapshot.
+
+| District score out of 10 | Map classification |
+| --- | --- |
+| 8 to 10 | Critical · red |
+| 6 to below 8 | High · orange |
+| 4 to below 6 | Medium · yellow |
+| 0 to below 4 | Low · green |
+
+**Try the Mora simulation.** An authorized operator chooses Mora and submits a fixed cholera scenario. Laravel sends it to the internal Python service and saves the result. The example returns **8.4/10** and an illustrative estimate of **420 children under five**. Neither number describes current conditions, cases or observed outcomes.
+
+The simulation has its own severity scale. It leaves district assessments and ordinary alert totals unchanged. Reopening a saved alert reads the existing record. Submitting the generation form again can create another alert.
+
+[Cameroon fixtures](docs/PILOT-CAMEROON.md) · [Operator walkthrough](services/app-laravel/README.md#run-the-dashboard-alert-demo) · [How scoring works](docs/RISK_ENGINE.md)
+
+## Northern Nigeria
+
+With `ALERT_DEMO_ENABLED=true`, switch countries and explore **14 local government areas (LGAs) in four states**. Select a blue point, state-grouped button or dropdown entry to see the same location, GRID3 identifier and coordinates. Clear the selection to see the full pilot again.
+
+| State | LGAs | Count |
+| --- | --- | ---: |
+| Borno | Jere, Maiduguri, Monguno | 3 |
+| Jigawa | Birniwa, Guri, Jahun, Ringim | 4 |
+| Kaduna | Chikun, Igabi, Kaduna North, Kaduna South | 4 |
+| Kano | Dala, Fagge, Kano Municipal | 3 |
+
+Each marker is a representative point derived from GRID3 boundaries credited to eHealth Africa and Proxy Logics (2020). The interface omits boundary polygons. Blue indicates location and selection only.
+
+These records are excluded from rainfall ingestion, conflict assignment, scoring, exposure estimates and alert generation. Operational use would require appropriate local data, calibration and independent validation. Country reference records in the database do not extend pilot coverage.
+
+[Pilot walkthrough and sources](docs/NORTHERN-NIGERIA-MAP-DEMO.md) · [Location configuration](services/app-laravel/config/map-demo.php)
 
 ## Repository and stack
 
-| Path | Role |
-| --- | --- |
-| [services/app-laravel](services/app-laravel) | PHP 8.3, Laravel 13, React 19, Inertia 3, Leaflet, Vite 8 and canonical database migrations |
-| [services/risk-engine-python](services/risk-engine-python) | Python 3.11, FastAPI and Uvicorn for internal scoring |
-| [infrastructure](infrastructure) | Nginx, verification tools and legacy SQL |
-| [docs](docs) | [Data provenance](docs/DATA-SOURCES.md), design and rehearsal guides |
+The five-service private staging configuration follows this request path.
 
-Compose supplies PostgreSQL 16 with PostGIS 3.4 and Redis 7. Development and production rehearsal configurations include MinIO. Laravel calls Python and persists results.
+```mermaid
+flowchart LR
+    B[Browser] -->|HTTPS via private tunnel| N[Nginx]
+    N -->|FastCGI| A[Laravel on PHP-FPM]
+    A -->|Internal HTTP| P[Python and FastAPI]
+    A -->|Districts and saved alerts| D[PostgreSQL and PostGIS]
+    A -->|Sessions and cache| R[Redis]
+```
+
+- [Web application](services/app-laravel) · PHP 8.3 and Laravel 13 handle permissions, data and migrations. React 19, Inertia.js 3, Tailwind CSS 4 and Leaflet provide the interface built with Vite 8.
+- [Risk engine](services/risk-engine-python) · Python 3.11, FastAPI and Uvicorn run the experimental cholera calculation.
+- [Infrastructure](infrastructure) · Docker Compose connects Nginx, the two application services, PostgreSQL 16 with PostGIS and Redis 7. The six-service development stack also includes MinIO object storage.
+
+See [architecture and API limitations](docs/ARCHITECTURE.md). Use the browser workflow for evaluation. PostgreSQL UUID token issuance through Sanctum remains unresolved and the staging edge excludes API and administration routes.
 
 ## Quick start
 
-Use Git, Docker Engine with Compose v2 and OpenSSL on an isolated development host. [Development Compose](docker-compose.yml) uses fixed container names and publishes ports 8080, 5432, 6379, 9000 and 9001. Check for conflicts and block inbound network access. Never use this debug configuration on a public server.
+Use an isolated development machine with Git, Docker Compose v2, OpenSSL and curl. The [development stack](docker-compose.yml) uses fixed names, debug mode and published ports 8080, 5432, 6379, 9000 and 9001. Block inbound access. Development Redis accepts unauthenticated connections.
 
-From a fresh checkout, copy `.env.example` to `.env` only if absent. Set unique local database and MinIO credentials and a stable Laravel `APP_KEY` (a base64-encoded random 32-byte value prefixed with `base64:`). Keep secrets out of Git. The root file supplies Compose interpolation. Only explicitly forwarded variables reach containers.
-
-On a **new disposable database only**, with a fresh project name and no existing volumes:
+1. From a clean checkout, copy [.env.example](.env.example) to `.env` only if absent. Set unique database and MinIO credentials. Generate a private Laravel key with `openssl rand -base64 32` and set `APP_KEY` to `base64:` followed by the result. Keep it stable and outside version control.
+2. Add `ALERT_DEMO_ENABLED=true` to that root file for both pilots. By default only the Cameroon dashboard is available. Recreate the app after changing the flag.
+3. On a **fresh disposable project with empty volumes**, run these commands once from the repository root.
 
 ```sh
 docker compose up -d --build --wait
 docker compose exec -T app php artisan migrate --no-interaction
 docker compose exec -T app php artisan db:seed --no-interaction
+curl -fsS http://localhost:8080/up
 curl -fsS http://localhost:8080/risk-engine/api/v1/health
 docker compose exec -T redis redis-cli ping
 ```
 
-The default seed skips predictable users. If you explicitly authorize disposable local login fixtures, run `docker compose exec -T -e OCR_ALLOW_LOCAL_USERS=1 app php artisan db:seed --class=UserSeeder --no-interaction` once after the default seed. Never expose those accounts. Native local development can use the same process flag before `php artisan db:seed --class=UserSeeder`. Only local and testing environments allow those fixtures.
+Open [localhost:8080](http://localhost:8080). Default seeding skips predictable accounts. For an isolated local login exercise only, explicitly opt in once after seeding.
 
-Visit http://localhost:8080. Set the demo flag in the root environment before starting if required. Recreate the app after changing it. See [fixtures and migrations](docs/VERIFY-LARAVEL-MIGRATIONS.md).
+```sh
+docker compose exec -T -e OCR_ALLOW_LOCAL_USERS=1 app php artisan db:seed --class=UserSeeder --no-interaction
+```
 
-### Native development
+Never expose local fixtures. Private staging uses a separate [TLS and operator runbook](docs/STAGING.md), dedicated database roles and protected secret files.
 
-Use PHP 8.3 with Composer 2, PDO SQLite for tests and PDO PostgreSQL for application data, Node 22.12+ or 24 with npm, and a Python 3.11 virtual environment. Run commands below in separate service directories on a clean development machine. Reuse matching dependencies where available.
+[Native development](services/app-laravel/README.md#native-development) · [Migration checks](docs/VERIFY-LARAVEL-MIGRATIONS.md) · [Local TLS](docs/VERIFY-LOCAL-TLS.md)
 
-- In `services/risk-engine-python`, activate the virtual environment, install with `python -m pip install -r requirements.txt` and run `python -m uvicorn main:app --host 127.0.0.1 --port 8001`.
-- In `services/app-laravel`, run `composer install`, then `npm ci` and `npm run build`. Configure a fresh service-local `.env` from its example, with a unique key, local environment, a disposable PostgreSQL/PostGIS database, file sessions and cache, synchronous queue and `RISK_ENGINE_URL=http://127.0.0.1:8001`. Run `php artisan migrate` and seed only approved synthetic fixtures. Use `php artisan serve --host=127.0.0.1` locally.
-- Run `php artisan test` with [isolated test settings](services/app-laravel/phpunit.xml), no inherited database overrides and the Python service available for integration tests.
+## Next steps
 
-## Verification and deployment
+The immediate goal is a restricted private demonstration for feedback. Later work includes independent model evaluation, local data partnerships and testing whether a responder can acknowledge an alert and report what happened. Messaging, offline use and automated response workflows remain future work.
 
-The Phase 1 baseline passed 14 PHPUnit tests with 304 assertions, live Python integration, Vite build, HTTPS and browser checks, 58 migrations, idempotent pilot reseeding and four PostgreSQL conflict assignment checks. Five HTTPS API cases used a disposable token fixture. These results establish software behavior for the tested revision only.
-
-[Private staging preparation](docs/STAGING.md) uses a separate loopback-only Nginx and PHP-FPM stack. Local checks covered the five services, an authenticated Cameroon simulation, geography-only Nigerian navigation, restart and database recovery. Hosting and release approval remain pending. This configuration is independent of the six-service local rehearsal.
-
-Start with [local TLS](docs/VERIFY-LOCAL-TLS.md), [isolated Compose verification](docs/VERIFY-PRODUCTION-COMPOSE.md), [backup and restore](docs/VERIFY-DEMO-BACKUP.md) and [rollback](docs/VERIFY-RELEASE-ROLLBACK.md). These rehearsals do not establish a live deployment.
+[Roadmap](docs/ROADMAP.md) · [Project vision](docs/PROJECT-VISION.md) · [Data sources](docs/DATA-SOURCES.md) · [Framework references](docs/UNICEF-ALIGNMENT.md)
 
 ## Community and license
 
-Developers, researchers, public health experts, governments, NGOs and humanitarian teams are welcome. Use a topic branch, verify changes and submit a reviewed pull request. See [contribution guidance](CONTRIBUTING.md) and [change history](CHANGELOG.md).
+We welcome developers, researchers, health professionals, humanitarian organizations, government teams and funding partners. Useful contributions include reviewing district data, designing validation studies, testing accessibility and supporting locally led evaluation. See [how to contribute](CONTRIBUTING.md).
 
-Thanks to the [original project and contributors](https://github.com/LarryCollinsAka/OpenChildRisk-OS), GRID3 data providers and OpenStreetMap contributors. [UNICEF frameworks](docs/UNICEF-ALIGNMENT.md) inform the project's aims.
-
-Licensed under the [Apache License 2.0](LICENSE).
+Created by [Lateh Larry-Collins Aka and contributors](https://github.com/LarryCollinsAka/OpenChildRisk-OS). Distributed under the [Apache License 2.0](LICENSE).
 
 **Built for the children who cannot wait.**

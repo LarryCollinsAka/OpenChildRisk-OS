@@ -2,6 +2,8 @@
 
 This rehearsal backs up a seeded OpenChildRisk demo database after an operator generates an alert. It restores the archive into a fresh database, compares the saved alert on both sides, and opens the restored alert in the dashboard.
 
+This six-service development example produces a sensitive plaintext archive. Keep it in protected disposable storage. For the five-service private stack use the [staging recovery procedure](STAGING.md#operations-recovery-and-rollback), including encryption and a separate key.
+
 ## Prepare the source and target
 
 Use PostgreSQL 16 client tools with PostgreSQL 16 servers and matching PostGIS 3.4 extension files. The source and restore commands below connect to private Unix sockets. Use a target database owner with privileges to install `postgis`, `pg_trgm`, and `uuid-ossp`. [Migration and seed verification](VERIFY-LARAVEL-MIGRATIONS.md).

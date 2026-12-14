@@ -1,0 +1,5 @@
+# Install the extension on a current PostgreSQL 16 base. bootstrap.sql enables it.
+FROM postgres:16.16-bookworm
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends postgresql-16-postgis-3 \
+ && rm -rf /var/lib/apt/lists/*

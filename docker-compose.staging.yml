@@ -98,7 +98,10 @@ services:
 
   postgres:
     <<: *common
-    image: postgis/postgis:16-3.4
+    image: ocr-staging-postgres:${IMAGE_TAG:?use the release SHA}
+    build:
+      context: ./infrastructure/staging
+      dockerfile: Dockerfile.postgres
     mem_limit: 1024m
     stop_grace_period: 60s
     networks: [backend]
@@ -117,7 +120,7 @@ services:
 
   redis:
     <<: *common
-    image: redis:7-alpine
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     mem_limit: 192m
     networks: [backend]
     secrets: [redis_password]

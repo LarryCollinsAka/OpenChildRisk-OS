@@ -22,7 +22,7 @@ RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY --from=source /var/www/html/ ./
 RUN npm run build
 
-FROM nginx:1.27-alpine AS edge
+FROM nginx:1.30-alpine AS edge
 COPY --from=assets /build/public/build/ /srv/public/build/
 COPY public/favicon.ico public/robots.txt /srv/public/
 

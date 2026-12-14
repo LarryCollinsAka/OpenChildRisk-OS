@@ -36,7 +36,6 @@ app = FastAPI(
     docs_url="/docs",
     redoc_url="/redoc",
     root_path=os.getenv("ROOT_PATH", ""),
-    root_path_from_headers=True,
 )
 
 

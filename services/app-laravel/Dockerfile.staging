@@ -1,0 +1,36 @@
+# syntax=docker/dockerfile:1
+FROM php:8.3-fpm-alpine AS base
+RUN apk add --no-cache libpq libzip oniguruma fcgi su-exec \
+ && apk add --no-cache --virtual .build-deps $PHPIZE_DEPS postgresql-dev libzip-dev oniguruma-dev \
+ && docker-php-ext-install pdo_pgsql zip pcntl bcmath mbstring opcache \
+ && pecl install redis-6.2.0 && docker-php-ext-enable redis \
+ && apk del .build-deps && cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
+WORKDIR /var/www/html
+
+FROM base AS source
+COPY --from=composer:2.9 /usr/bin/composer /usr/bin/composer
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --no-scripts --no-autoloader --prefer-dist --no-interaction
+COPY . .
+RUN mkdir -p bootstrap/cache storage/framework/views storage/framework/sessions storage/framework/cache/data storage/logs storage/app/private storage/app/public \
+ && composer dump-autoload --no-dev --optimize
+
+FROM node:24-alpine AS assets
+WORKDIR /build
+COPY package.json package-lock.json ./
+RUN npm ci --ignore-scripts --no-audit --no-fund
+COPY --from=source /var/www/html/ ./
+RUN npm run build
+
+FROM nginx:1.30-alpine AS edge
+COPY --from=assets /build/public/build/ /srv/public/build/
+COPY public/favicon.ico public/robots.txt /srv/public/
+
+FROM base AS application
+COPY --from=source /var/www/html/ ./
+COPY --from=assets /build/public/build/ public/build/
+COPY staging/pool.conf /usr/local/etc/php-fpm.d/zzz-staging.conf
+RUN chown -R www-data:www-data storage bootstrap/cache
+STOPSIGNAL SIGQUIT
+ENTRYPOINT ["sh", "/var/www/html/staging/entrypoint.sh"]
+CMD ["php-fpm", "-F"]

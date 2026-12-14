@@ -106,8 +106,19 @@ services:
     image: redis:7-alpine
     container_name: ocr-redis
     restart: always
-    command: >
-      sh -c "redis-server ${REDIS_PASSWORD:+--requirepass $REDIS_PASSWORD}"
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        if [ -z "$$REDIS_PASSWORD" ]; then
+          exec docker-entrypoint.sh redis-server
+        fi
+        digest=$$(printf '%s' "$$REDIS_PASSWORD" | sha256sum)
+        unset REDIS_PASSWORD
+        exec docker-entrypoint.sh redis-server - <<CONFIG
+        user default reset on #$${digest%% *} ~* &* +@all
+        CONFIG
     volumes:
       - redis_data:/data
     expose:
@@ -115,7 +126,11 @@ services:
     networks:
       - ocr-network
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test:
+        - CMD-SHELL
+        - |
+          if [ -n "$$REDIS_PASSWORD" ]; then export REDISCLI_AUTH="$$REDIS_PASSWORD"; fi
+          test "$$(redis-cli --raw ping)" = PONG
       interval: 10s
       timeout: 3s
       retries: 5

@@ -1,0 +1,158 @@
+# Standalone file. Never layer over the development or production stack.
+x-common: &common
+  restart: unless-stopped
+  logging:
+    driver: local
+    options:
+      max-size: "10m"
+      max-file: "3"
+  security_opt: ["no-new-privileges:true"]
+
+x-health: &health
+  interval: 30s
+  timeout: 5s
+  retries: 4
+  start_period: 30s
+
+services:
+  nginx:
+    <<: *common
+    image: ocr-staging-edge:${IMAGE_TAG:?use the release SHA}
+    build:
+      context: ./services/app-laravel
+      dockerfile: Dockerfile.staging
+      target: edge
+    mem_limit: 96m
+    stop_signal: SIGQUIT
+    stop_grace_period: 70s
+    environment:
+      TLS_HOST: ${TLS_HOST:?set a bare DNS name}
+      NGINX_ENVSUBST_FILTER: '^TLS_HOST$'
+    volumes:
+      - ./infrastructure/staging/nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - "${TLS_CERT_DIR:?set the certificate directory}:/etc/nginx/tls:ro"
+    ports:
+      - "127.0.0.1:443:443"
+    networks: [edge]
+    depends_on:
+      app: {condition: service_healthy}
+    healthcheck:
+      <<: *health
+      test: ["CMD-SHELL", "nginx -t && wget -q --no-check-certificate -O /dev/null https://127.0.0.1/up"]
+
+  app:
+    <<: *common
+    image: ocr-staging-app:${IMAGE_TAG:?use the release SHA}
+    build:
+      context: ./services/app-laravel
+      dockerfile: Dockerfile.staging
+      target: application
+    mem_limit: 768m
+    stop_grace_period: 70s
+    networks: [edge, backend]
+    secrets: [app_key, db_password, redis_password]
+    environment:
+      APP_NAME: OpenChildRisk Private Staging
+      APP_ENV: staging
+      APP_DEBUG: "false"
+      APP_URL: https://${TLS_HOST:?set a bare DNS name}
+      ALERT_DEMO_ENABLED: "${ALERT_DEMO_ENABLED:-false}"
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_DATABASE: ocr_staging
+      DB_USERNAME: ocr_runtime
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      CACHE_STORE: redis
+      SESSION_DRIVER: redis
+      SESSION_SECURE_COOKIE: "true"
+      SESSION_HTTP_ONLY: "true"
+      SESSION_SAME_SITE: lax
+      SESSION_ENCRYPT: "true"
+      SESSION_LIFETIME: "30"
+      MAIL_MAILER: array
+      QUEUE_CONNECTION: sync
+      LOG_CHANNEL: stderr
+      LOG_LEVEL: warning
+      RISK_ENGINE_URL: http://risk-engine:8001
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      risk-engine: {condition: service_healthy}
+    healthcheck:
+      <<: *health
+      test: ["CMD", "sh", "staging/check-fpm.sh"]
+
+  risk-engine:
+    <<: *common
+    image: ocr-staging-risk:${IMAGE_TAG:?use the release SHA}
+    build: ./services/risk-engine-python
+    command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8001", "--workers", "1"]
+    user: "65534:65534"
+    mem_limit: 384m
+    networks: [backend]
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python", "-c", "import json,urllib.request; r=json.load(urllib.request.urlopen('http://127.0.0.1:8001/api/v1/health',timeout=3)); exit(0 if r.get('status')=='ok' else 1)"]
+
+  postgres:
+    <<: *common
+    image: ocr-staging-postgres:${IMAGE_TAG:?use the release SHA}
+    build:
+      context: ./infrastructure/staging
+      dockerfile: Dockerfile.postgres
+    mem_limit: 1024m
+    stop_grace_period: 60s
+    networks: [backend]
+    secrets: [admin_password]
+    environment:
+      POSTGRES_DB: ocr_staging
+      POSTGRES_USER: ocr_admin
+      POSTGRES_PASSWORD_FILE: /run/secrets/admin_password
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infrastructure/staging/bootstrap.sql:/bootstrap.sql:ro
+      - ./infrastructure/staging/runtime.sql:/runtime.sql:ro
+    healthcheck:
+      <<: *health
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "ocr_admin", "-d", "ocr_staging"]
+
+  redis:
+    <<: *common
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    mem_limit: 192m
+    networks: [backend]
+    secrets: [redis_password]
+    # Send configuration through stdin, never argv. The stock entrypoint drops privileges.
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        pw=$$(cat /run/secrets/redis_password)
+        test "$${#pw}" -eq 64
+        case "$$pw" in *[!0-9a-f]*) exit 1 ;; esac
+        exec docker-entrypoint.sh redis-server - <<CONFIG
+        requirepass $$pw
+        maxmemory 96mb
+        maxmemory-policy noeviction
+        save ""
+        CONFIG
+    healthcheck:
+      <<: *health
+      test: ["CMD-SHELL", "test \"$$(REDISCLI_AUTH=$$(cat /run/secrets/redis_password) redis-cli --raw ping)\" = PONG"]
+
+networks:
+  edge: {}
+  backend:
+    internal: true
+volumes:
+  pgdata: {}
+secrets:
+  app_key:
+    file: ${SECRET_DIR:?set a protected directory}/app_key
+  db_password:
+    file: ${SECRET_DIR:?set a protected directory}/db_password
+  admin_password:
+    file: ${SECRET_DIR:?set a protected directory}/admin_password
+  redis_password:
+    file: ${SECRET_DIR:?set a protected directory}/redis_password

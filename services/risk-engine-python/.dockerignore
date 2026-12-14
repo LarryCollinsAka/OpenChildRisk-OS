@@ -1,0 +1,9 @@
+**
+!requirements.txt
+!*.py
+!engines/
+engines/**
+!engines/*.py
+**/test_*.py
+**/secrets.py
+**/credentials.py

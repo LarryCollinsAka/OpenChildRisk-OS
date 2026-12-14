@@ -1,6 +1,6 @@
 # OpenChildRisk OS: Project Vision and Delivery Path
 
-**Status:** Working project vision, based on the `master` branch as inspected in December 2026. This document describes intended capabilities separately from capabilities visible in the repository. It is not a claim of field validation, UNICEF endorsement, or current production availability.
+**Status:** Working project vision, with [verified MVP scope](../README.md#current-status) documented separately. This document describes intended capabilities separately from capabilities visible in the repository. It is not a claim of field validation, UNICEF endorsement, or current production availability.
 
 ## 1. Purpose
 
@@ -67,17 +67,17 @@ The repository contains a Laravel application with a React/Inertia dashboard, a 
 
 The following distinction matters when presenting the project:
 
-| Capability | Current evidence in `master` | What remains to establish |
+| Capability | Current implementation | What remains to establish |
 | --- | --- | --- |
 | Cholera risk scoring | FastAPI endpoint and scorer implementation | Model review, validation against relevant field evidence, automated tests |
-| Risk-to-alert creation | Laravel API route and controller create database records | Authentication, rate limits, idempotency, end-to-end test |
+| Risk-to-alert creation | Laravel API route and controller create database records | UUID token provisioning, rate limits and idempotency beyond the tested workflow |
 | District dashboard | Inertia route and React components | Role-aware access, usability checks, current-data indicators |
 | Climate and conflict inputs | Ingestion commands and provider services | Reliable schedules, source checks, monitoring, provenance and freshness display |
 | Field notifications | Message text and field-operation documentation | Delivery integration, consent/contact management, acknowledgements and escalation |
 | Intervention tracking | Tables and models | Responder workflow, outcome capture, review and evaluation |
-| Production deployment | Production Compose file | TLS, worker/scheduler, backup and restore, monitoring, documented migrations and rollback |
+| Production deployment | Local Compose, TLS, migration, restore and rollback rehearsals | Hosted verification, monitoring and recovery drills |
 
-Repository documentation currently contains some conflicting phase and deployment statements. This document uses code-visible evidence as the baseline and treats broader README claims as goals until they are demonstrated.
+Phase 1 added [geography-only enforcement](NORTHERN-NIGERIA-MAP-DEMO.md) and Cameroon demonstration checks. See the [current roadmap](ROADMAP.md).
 
 ## 6. Expansion opportunities and how to reach them
 
@@ -113,12 +113,12 @@ Human review is especially important for high-consequence alerts and recommendat
 
 ## 8. Delivery sequence
 
-1. **Recover a trustworthy baseline.** Fix public-route security and deployment configuration; document migrations and seed data; create and test a restorable PostgreSQL backup; confirm whether old EC2 data can be recovered.
+1. **Verify private hosting.** Repeat the local access, migration, backup and recovery checks on an approved private host with synthetic data.
 2. **Prove one complete workflow.** Add meaningful automated and manual smoke tests for input, score, alert, dashboard display, and a recorded response in a pilot district.
 3. **Run a supervised pilot.** Connect a selected data source and one delivery channel; agree response rules with field partners; measure data quality, delivery, acknowledgement, and false alerts.
 4. **Expand with evidence.** Add hazards, integrations, organizations, and countries only after the preceding workflow and safeguards have been validated.
 
-For the next engineering session, the immediate work is step 1: resolve the identified application issues and establish a backup that has been restored successfully into a separate environment. A backup is considered usable only when the restored application can read its expected data and the recovery procedure is documented.
+Repeat recovery checks on the intended host before relying on its backups. A backup is considered usable only when the restored application can read its expected data and the recovery procedure is documented.
 
 ## 9. Key repository references
 

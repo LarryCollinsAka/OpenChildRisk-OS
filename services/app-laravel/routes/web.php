@@ -13,6 +13,7 @@ use App\Http\Controllers\AlertDemoController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\MapDemoController;
 use App\Http\Middleware\EnsureAlertDemoEnabled;
+use App\Http\Middleware\EnsureConflictProviderAdmin;
 use Illuminate\Support\Facades\Route;
 
 // ============================================================================
@@ -36,7 +37,7 @@ Route::prefix('alert-demo')->name('alert-demo.')->middleware(EnsureAlertDemoEnab
 // ADMIN ROUTES
 // ============================================================================
 // Admin panel for managing providers, configurations, and system settings
-Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () {
+Route::middleware(EnsureConflictProviderAdmin::class)->prefix('admin')->name('admin.')->group(function () {
     // Conflict Providers
     Route::get('/conflict-providers', [ConflictProviderController::class, 'index'])
          ->name('conflict-providers.index');

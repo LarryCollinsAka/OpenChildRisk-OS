@@ -53,7 +53,8 @@ RUN composer install \
 COPY . .
 
 # Generate optimized autoloader
-RUN composer dump-autoload --optimize
+RUN mkdir -p bootstrap/cache storage/framework/views storage/framework/sessions storage/framework/cache/data storage/logs storage/app/private storage/app/public \
+    && composer dump-autoload --optimize
 
 # Build frontend assets
 COPY package*.json ./

@@ -1,6 +1,6 @@
 # Production HTTPS and local verification
 
-Set these variables in the root Compose environment.
+This guide covers the production rehearsal, including its redirect. [Private staging](STAGING.md) uses HTTPS only. Set these variables in the root Compose environment for the production rehearsal.
 
 | Variable | Value |
 | --- | --- |

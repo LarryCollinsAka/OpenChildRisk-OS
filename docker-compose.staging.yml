@@ -87,7 +87,13 @@ services:
   risk-engine:
     <<: *common
     image: ocr-staging-risk:${IMAGE_TAG:?use the release SHA}
-    build: ./services/risk-engine-python
+    build:
+      context: ./services/risk-engine-python
+      target: staging
+    read_only: true
+    cap_drop: [ALL]
+    pids_limit: 128
+    environment: { PYTHONDONTWRITEBYTECODE: "1" }
     command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8001", "--workers", "1"]
     user: "65534:65534"
     mem_limit: 384m
@@ -120,7 +126,10 @@ services:
 
   redis:
     <<: *common
-    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    image: ocr-staging-redis:${IMAGE_TAG:?use the release SHA}
+    build:
+      context: ./infrastructure/staging
+      dockerfile: Dockerfile.redis
     mem_limit: 192m
     networks: [backend]
     secrets: [redis_password]

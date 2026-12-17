@@ -23,10 +23,12 @@ COPY --from=source /var/www/html/ ./
 RUN npm run build
 
 FROM nginx:1.30-alpine AS edge
+RUN apk upgrade --no-cache busybox busybox-binsh ssl_client
 COPY --from=assets /build/public/build/ /srv/public/build/
 COPY public/favicon.ico public/robots.txt /srv/public/
 
 FROM base AS application
+RUN apk upgrade --no-cache sqlite-libs
 COPY --from=source /var/www/html/ ./
 COPY --from=assets /build/public/build/ public/build/
 COPY staging/pool.conf /usr/local/etc/php-fpm.d/zzz-staging.conf

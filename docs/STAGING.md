@@ -2,6 +2,24 @@
 
 **Local rehearsal only.** The [standalone Compose file](../docker-compose.staging.yml) has been exercised locally over HTTPS. Hosting requires separate approval. Use synthetic scenarios and non-sensitive reference geography only. No live feeds, individual records, provider keys, public API clients, field notifications or operational decisions. See [research limitations](RISK_ENGINE.md).
 
+## Image review
+
+On 17 December 2026, Trivy 0.76.1 matched the following local candidate archives to their image configuration IDs. These counts are scanner findings, not counts of confirmed exploitable paths.
+
+| Candidate | High | Critical |
+| --- | ---: | ---: |
+| Laravel, Nginx and Redis (each) | 0 | 0 |
+| Python risk engine | 49 | 0 |
+| PostgreSQL with PostGIS | 125 | 4 |
+
+The scan listed no fixed version for the 174 high and four critical findings. Keep the four PostgreSQL image findings open for review. Check XML input paths for CVE-2026-6653, AV1 encoding for CVE-2023-6879, SQLite use for CVE-2025-7458 and the separately packaged MiniZip library for CVE-2023-45853. Reassess applicability against the final packages and current advisories before hosting.
+
+The staging Python target removes pip, setuptools and ensurepip. Build Laravel and Nginx together from the same source. When extracting a tracked source archive, use a private parent directory and a source-only umask of 022. An earlier extraction with 077 left root-owned artisan and bootstrap files unreadable by www-data. Keep credentials outside the build context with restrictive permissions.
+
+The isolated rehearsal used HTTPS on 127.0.0.1 port 18443 with automatic restart disabled. The five services passed health checks after 58 migrations and synthetic seeding. The operator signed in, ran the Mora simulation (8.4/10 and an illustrative 420 children), signed out and reopened the same alert after signing back in. All 14 Nigerian LGA requests returned HTTP 422 without changing alert or score counts.
+
+Before hosting, record immutable release digests and verify the matched frontend assets, rescan the final images, rehearse application rollback and demonstrate encrypted off-host recovery. The earlier local restore exercise covered a separate cluster on the same host. Hosting requires separate approval.
+
 ## Local verification scope
 
 - The five services ran without MinIO. The disabled demo hid the pilot routes. With the demo enabled, an authenticated Mora simulation reached Python and a Nigerian alert request returned 422. The restored database contained one simulated score and one alert, both for Mora. The dashboard excluded that simulation from district assessments.
@@ -43,7 +61,7 @@ Copy the [blank template](../.env.staging.example) to a private file outside Git
 
 | Input | Consumer and meaning |
 | --- | --- |
-| IMAGE_TAG | Compose tags app, edge, PostgreSQL and Python images with the same approved full commit SHA. |
+| IMAGE_TAG | Compose tags app, edge, PostgreSQL, Redis and Python images with the same approved full commit SHA. |
 | TLS_HOST | Nginx template and Laravel APP_URL. Use a validated DNS name only, with no port, path or scheme. |
 | TLS_CERT_DIR | Absolute host directory for Nginx's read-only TLS mount. |
 | SECRET_DIR | Absolute protected directory for local Compose file secrets. Keep migration, backup and operator material separate from ordinary runtime access. |
@@ -82,9 +100,10 @@ Use existing verified images if available. Otherwise authorize builds on an isol
 "${dc[@]}" build nginx
 "${dc[@]}" build risk-engine
 "${dc[@]}" build postgres
+"${dc[@]}" build redis
 ```
 
-The [staging PostgreSQL image](../infrastructure/staging/Dockerfile.postgres) installs PostGIS from the package repository. Record the resolved package version for recovery. Acquire the pinned Redis image with `"${dc[@]}" pull redis` only if missing. Record all digests and verify the Vite manifest and edge assets match. No Node toolchain is copied into the final application image. Verify that the framework package discovery, PHP extensions, Alpine packages and production-only Composer autoload work. Validate `php-fpm -t` inside the candidate image. Verify the Python engine can start as the unprivileged UID.
+The [staging PostgreSQL image](../infrastructure/staging/Dockerfile.postgres) installs PostGIS from the package repository. Record the resolved package version for recovery. Build the staging Redis image from its digest-pinned base and record the resulting image digest. PostgreSQL uses gosu 1.19 rebuilt from pinned source with Go 1.27.5. Verify startup and privilege drop with a disposable cluster. Record all digests and verify the Vite manifest and edge assets match. No Node toolchain is copied into the final application image. Verify that the framework package discovery, PHP extensions, Alpine packages and production-only Composer autoload work. Validate `php-fpm -t` inside the candidate image. Verify the Python engine can start as the unprivileged UID.
 
 ## First initialization on a new, empty database only
 
@@ -188,6 +207,6 @@ npm run build
 
 Use only trusted inputs and a secret-free build context. Build dependencies execute before assets ship. The production-only audit does not clear the builder, compiled assets, Composer packages, Python stack or OS images. Check CSS and Inertia navigation over staging HTTPS. Defer development server hot reload checks and bundle size tuning until needed.
 
-The local release check found no reported Composer or npm advisories after the dependency updates. Python dependency consistency passed. The installed package review still flagged pip 24.0 and setuptools 79.0.1 in the Python image. The web service does not install packages during requests. Update or exclude the affected tools and rescan the final image before hosting. These checks do not cover every OS package.
+The earlier Composer and npm review found no reported advisories after dependency updates. The [image review](#image-review) covers the subsequent staging builds.
 
 The staging Dockerfile specifies PHP 8.3, Composer 2.9, Node 24, PECL Redis 6.2.0 and Nginx 1.30. Base tags and Alpine packages can move. Review support and security status, including OS packages and Python pins, before exposure. Pin approved per-architecture digests for all build stages, Python, PostGIS and Redis. Record dependency lock hashes and image provenance. A Git tag alone cannot reproduce an image.

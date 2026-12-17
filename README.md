@@ -82,7 +82,7 @@ OpenChildRisk OS was conceived to help close that gap.
 | --- | --- |
 | Phase 1 · locally verified | Cameroon simulation and organization-scoped demo history. Nigerian pilot districts remain excluded from operational processing even when visible. |
 | Dashboard · locally verified | Responsive layouts, linked LGA selection, mobile popups and consistent labels for example alerts and district assessments. |
-| Security · implemented | Explicit local fixture opt-in, a separately provisioned staging operator, administrative access checks, authenticated staging Redis and targeted dependency fixes. |
+| Security · implemented | Explicit local fixture opt-in, a separately provisioned staging operator, administrative access checks, authenticated Redis and a non-root Python worker with a read-only filesystem. See the [local image scan and remaining risks](docs/STAGING.md#image-review). |
 | Private staging · locally verified | Five services over HTTPS. Laravel calls Python, saves a simulated score and alert in PostgreSQL with PostGIS, and reopens the same alert after encrypted recovery to a separate cluster. All 62 public tables matched. |
 | Data integrations · partial | Rainfall and conflict processing code exists. The demo uses no live feeds. Source history and data completeness still need work. |
 | Hosting · pending | Private DigitalOcean hosting requires a separate release decision. No public demo is advertised. |

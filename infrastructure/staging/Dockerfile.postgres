@@ -1,5 +1,25 @@
+# Rebuild gosu 1.19 from its pinned source with a patched Go standard library.
+FROM golang:1.27.5-alpine AS gosu-build
+RUN apk add --no-cache git
+WORKDIR /src
+RUN set -eu; \
+    rev=6456aaa0f3c854d199d0f037f068eb97515b7513; \
+    git init -q; \
+    git fetch --depth=1 https://github.com/tianon/gosu.git "$rev"; \
+    git checkout -q --detach FETCH_HEAD; \
+    test "$(git rev-parse HEAD)" = "$rev"; \
+    CGO_ENABLED=0 GOMAXPROCS=2 GOTOOLCHAIN=local go build -mod=readonly -trimpath -o /gosu .; \
+    go mod verify; \
+    /gosu --version
+
 # Install the extension on a current PostgreSQL 16 base. bootstrap.sql enables it.
 FROM postgres:16.16-bookworm
 RUN apt-get update \
  && apt-get install -y --no-install-recommends postgresql-16-postgis-3 \
  && rm -rf /var/lib/apt/lists/*
+COPY --from=gosu-build --chmod=0755 /gosu /usr/local/bin/gosu
+RUN apt-get -o APT::Update::Error-Mode=any update \
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y --only-upgrade --no-remove --no-install-recommends \
+    libpam-modules libpam-modules-bin libpam-runtime libpam0g login passwd zlib1g \
+ && rm -rf /var/lib/apt/lists/* \
+ && gosu postgres id -u | grep -qx "$(id -u postgres)"

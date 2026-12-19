@@ -9,6 +9,10 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Maps
+
+- Use the standard OpenStreetMap tile endpoint and send the site origin for map tiles on both dashboards and the pilot map. Other staging requests retain their existing referrer policy.
+
 ### Staging security
 
 - Removed pip, setuptools and ensurepip from the staging Python runtime. The worker runs without Linux capabilities on a read-only filesystem with a 128-process limit.

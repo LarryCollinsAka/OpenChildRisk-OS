@@ -41,6 +41,12 @@ Inactive districts and the pilot's `NG-GRID3-` records are excluded from operati
 
 Nigerian scoring remains deferred until local partners and the project agree on evidence sources, coverage, seasonality, denominators, outcome definitions, model validation and operational release criteria. Eastern Nigeria remains out of scope.
 
+## Map tiles and privacy
+
+Both dashboards and the pilot map use the [OpenStreetMap standard tile service](https://operations.osmfoundation.org/policies/tiles/). Leaflet sends the site origin on cross-origin tile requests. The URL path, selected district and query parameters stay out of the referrer. The tile provider can still see the requested map area and client IP. Keep attribution visible and let the browser cache tiles normally.
+
+The browser check intercepts tile requests and serves a local placeholder. It tests the requested URL, referrer and attribution without depending on the public service. For a live smoke check, open each map once with normal browser caching and confirm the background renders without a block notice. Check that the tile request Referer contains only the site origin. Keep the staging no-referrer policy for other requests.
+
 ## Regression checks
 
 Run the Laravel tests with SQLite in memory, array cache and sessions and a synchronous queue. For the browser test, make `playwright-core` and its Chromium available and run against a seeded disposable Compose project. Run the browser check with the flag enabled for the walkthrough, and use `--disabled` when the flag is unset or false to verify the route and navigation gates.

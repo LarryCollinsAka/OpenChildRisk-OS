@@ -1,7 +1,8 @@
-import { MapContainer, TileLayer, Circle, CircleMarker, Popup, Marker, useMap } from 'react-leaflet'
+import { MapContainer, Circle, CircleMarker, Popup, Marker, useMap } from 'react-leaflet'
 import { useEffect, useRef } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
+import OpenStreetMapTiles from './OpenStreetMapTiles'
 import { riskColors } from './riskColors'
 
 // Fix Leaflet default icon issue with Vite
@@ -63,10 +64,7 @@ export default function RiskMap({ districts, facilities, pilot = false, selected
                     zoomAnimation={!pilot}
                     fadeAnimation={!pilot}
                 >
-                    <TileLayer
-                        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-                        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                    />
+                    <OpenStreetMapTiles />
 
                     {pilot && <FitPilotLocations districts={districts} showAll={!selectedId} />}
 

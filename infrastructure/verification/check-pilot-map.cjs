@@ -15,6 +15,31 @@ assert.ok(
     'Use a local Compose rehearsal URL',
 )
 
+// Exercise the browser's real URL and Referer construction without contacting OSM.
+async function interceptTiles(page) {
+    const requests = new Map()
+    await page.route(url => /(^|\.)tile\.openstreetmap\.org$/i.test(url.hostname), async route => {
+        const request = route.request()
+        requests.set(request.url(), await request.headerValue('referer'))
+        await route.fulfill({
+            contentType: 'image/svg+xml',
+            body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"/>',
+        })
+    })
+
+    return async function checkTiles() {
+        const tile = page.locator('.leaflet-tile-pane img.leaflet-tile-loaded').first()
+        await tile.waitFor({ state: 'attached', timeout: 5000 })
+        const src = await tile.getAttribute('src')
+        assert.match(src, /^https:\/\/tile\.openstreetmap\.org\/\d+\/\d+\/\d+\.png$/)
+        assert.equal(requests.get(src), origin.origin + '/', 'tiles must send only the site origin')
+        const credit = page.locator('.leaflet-control-attribution a[href="https://www.openstreetmap.org/copyright"]')
+        assert.ok(await credit.isVisible(), 'missing visible OSM attribution')
+        assert.equal(await credit.innerText(), 'OpenStreetMap contributors')
+        requests.clear()
+    }
+}
+
 async function pilotPinsInView(map) {
     return map.evaluate(element => {
         const viewport = element.getBoundingClientRect()
@@ -42,10 +67,12 @@ test(testName, { timeout: 30000 }, async () => {
             viewport: { width: 1440, height: 960 },
             ignoreHTTPSErrors: true,
         })
+        const checkTiles = await interceptTiles(page)
         if (demoDisabled) {
             const dashboard = await page.goto(new URL('/', origin).href, { waitUntil: 'domcontentloaded' })
             assert.equal(dashboard.status(), 200)
             await page.locator('.leaflet-container').waitFor()
+            await checkTiles()
             assert.equal(await page.getByLabel(/^Country/).count(), 0)
             assert.equal(await page.getByRole('link', { name: /open (?:pilot map|alert) demo/i }).count(), 0)
             for (const path of ['/?country=nigeria', '/map-demo', '/map-demo?country=nigeria', '/alert-demo']) {
@@ -62,8 +89,10 @@ test(testName, { timeout: 30000 }, async () => {
             }
         })
         await page.goto(new URL('/', origin).href, { waitUntil: 'domcontentloaded' })
+        await checkTiles()
         await page.getByRole('link', { name: 'Open pilot map demo' }).click()
         await page.waitForURL(new URL('/map-demo', origin).href)
+        await checkTiles()
         const country = page.getByLabel(/^Country/)
         const map = page.locator('.leaflet-container')
         const mapPane = map.locator('.leaflet-map-pane')
@@ -131,6 +160,7 @@ test(testName, { timeout: 30000 }, async () => {
         [['Borno', 3], ['Jigawa', 4], ['Kaduna', 4], ['Kano', 3]])
 
         await page.goto(new URL('/?country=nigeria', origin).href, { waitUntil: 'domcontentloaded' })
+        await checkTiles()
         await page.getByText('Risk assessment and alerts are pending local validation.').waitFor()
         const dashboardLga = page.getByLabel('Find an LGA on the map')
         assert.equal(await dashboardLga.locator('optgroup').count(), 4)

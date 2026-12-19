@@ -1,7 +1,8 @@
 import { Link } from '@inertiajs/react'
 import { useEffect, useState } from 'react'
-import { CircleMarker, MapContainer, TileLayer, Tooltip, useMap } from 'react-leaflet'
+import { CircleMarker, MapContainer, Tooltip, useMap } from 'react-leaflet'
 import 'leaflet/dist/leaflet.css'
+import OpenStreetMapTiles from '../Components/OpenStreetMapTiles'
 import { groupByState } from '../Components/demoCountry'
 
 function MapView({ locations, selected }) {
@@ -103,10 +104,7 @@ export default function MapDemo({ cameroon, nigeria, initialCountry }) {
 
                     <div className="relative isolate h-[min(56vh,34rem)] min-h-72 overflow-hidden rounded-md border border-gray-200">
                         <MapContainer center={[10.5, 14.5]} zoom={6} zoomAnimation={false} className="h-full w-full">
-                            <TileLayer
-                                attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-                                url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-                            />
+                            <OpenStreetMapTiles />
                             <MapView locations={locations} selected={selected} />
                             {locations.map(location => (
                                 <CircleMarker

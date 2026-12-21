@@ -9,6 +9,16 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Maps
+
+- Use the standard OpenStreetMap tile endpoint and send the site origin for map tiles on both dashboards and the pilot map. Other staging requests retain their existing referrer policy.
+
+### Staging security
+
+- Removed pip, setuptools and ensurepip from the staging Python runtime. The worker runs without Linux capabilities on a read-only filesystem with a 128-process limit.
+- Updated selected Debian and Alpine packages, rebuilt gosu from pinned source with Go 1.27.5 and added a staging Redis build. The default Python development target remains available.
+- Verified all five scanned images together over local HTTPS. The operator reopened the saved Mora simulation after signing back in. All 14 Nigerian pilot locations remained ineligible for scoring. See the [image review](docs/STAGING.md#image-review) before hosting.
+
 ### Documentation and release checks
 
 - Reorganized the project introduction around the two pilots, current evidence and scientific limits. Clarified that the Cameroon count and snapshot include both Far North and East.
